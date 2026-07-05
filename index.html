@@ -5588,8 +5588,10 @@ const ClassroomOnboarding = (() => {
       if (!sessions.length && !historyDocs.length) return;
 
       try {
-        for (const session of sessions) await persistLocalSessionDoc(session);
-        for (const doc of historyDocs) await persistLocalHistoryDoc(doc);
+        await Promise.all([
+          ...sessions.map(session => persistLocalSessionDoc(session)),
+          ...historyDocs.map(doc => persistLocalHistoryDoc(doc))
+        ]);
         lastSaveTimestamp = Date.now();
         if (typeof updateSaveStatus === "function" && shouldShowLocalSaveStatus()) {
           updateSaveStatus("local_saved");
@@ -6866,6 +6868,13 @@ const ClassroomOnboarding = (() => {
     }
 
     function deepClone(value) {
+      if (typeof structuredClone === "function") {
+        try {
+          return structuredClone(value);
+        } catch {
+          // Fall back to JSON below for values structuredClone can't handle.
+        }
+      }
       return JSON.parse(JSON.stringify(value));
     }
 
@@ -8262,7 +8271,11 @@ const ClassroomOnboarding = (() => {
       const block = eraserBlockFromSize(pixelRadius);
       const w = drawCanvas.clientWidth;
       const h = drawCanvas.clientHeight;
+      let didErase = false;
 
+      // Erase every stroke under the cursor in one pass (not just the first
+      // hit found) so overlapping strokes all disappear together instead of
+      // needing repeated passes over the same spot.
       for (let i = strokes.length - 1; i >= 0; i--) {
         const stroke = strokes[i];
         if (isEraserProtectedStroke(stroke)) continue;
@@ -8274,22 +8287,26 @@ const ClassroomOnboarding = (() => {
         if (stroke.points && stroke.points.length > 1) {
           const newStrokes = splitFreehandStroke(stroke, localPoint, block, w, h);
           strokes.splice(i, 1, ...newStrokes);
-          markEraseChanged({ type: "replace", index: i, oldStroke: stroke, newStrokes }, redraw);
-          break;
+          markEraseChanged({ type: "replace", index: i, oldStroke: stroke, newStrokes }, false);
+          didErase = true;
+          continue;
         }
 
         if (isStraightLineLikeStroke(stroke)) {
           const newStrokes = splitLineStroke(stroke, localPoint, block, w, h);
           strokes.splice(i, 1, ...newStrokes);
-          markEraseChanged({ type: "replace", index: i, oldStroke: stroke, newStrokes }, redraw);
-          break;
+          markEraseChanged({ type: "replace", index: i, oldStroke: stroke, newStrokes }, false);
+          didErase = true;
+          continue;
         }
 
         const removed = [{ index: i, stroke }];
         strokes.splice(i, 1);
-        markEraseChanged({ type: "delete", removed }, redraw);
-        break;
+        markEraseChanged({ type: "delete", removed }, false);
+        didErase = true;
       }
+
+      if (didErase && redraw) requestEraserRedraw();
     }
 
     function splitFreehandStroke(stroke, point, block, w = drawCanvas.clientWidth, h = drawCanvas.clientHeight) {
@@ -9354,31 +9371,47 @@ const ClassroomOnboarding = (() => {
       if (next < 0 || next >= pageItems.length) return;
 
       const leavingPageId = currentPageId();
-      await flushAutoSaveNow();
-      if (leavingPageId) {
-        await saveSlideVersion("Page changed", leavingPageId, { silent: true, updatePanel: false });
-        await flushLocalPersistenceNow();
-      }
+
+      // Switch instantly: update state and render the new page first so the
+      // UI/animation never waits on IndexedDB writes or network saves.
       selectedObjectIds = [];
       closeObjectEditor();
       currentIndex = next;
       await renderCurrentPage();
-      await saveClassSession({ silent: true, flushLocal: true });
+
+      // Persist everything in the background — page switch is already done.
+      persistAfterPageChange(leavingPageId);
     }
 
     async function goToPage(index) {
       if (index < 0 || index >= pageItems.length) return;
       const leavingPageId = currentPageId();
-      await flushAutoSaveNow();
-      if (leavingPageId && leavingPageId !== pageItems[index]?.id) {
-        await saveSlideVersion("Page changed", leavingPageId, { silent: true, updatePanel: false });
-        await flushLocalPersistenceNow();
-      }
+      const isSamePage = leavingPageId === pageItems[index]?.id;
+
       selectedObjectIds = [];
       closeObjectEditor();
       currentIndex = index;
       await renderCurrentPage();
-      await saveClassSession({ silent: true, flushLocal: true });
+
+      persistAfterPageChange(isSamePage ? null : leavingPageId);
+    }
+
+    // Fire-and-forget persistence used after a page switch. Runs after the
+    // new page is already rendered so navigation never feels blocked by
+    // autosave/IndexedDB/network work.
+    function persistAfterPageChange(leavingPageId) {
+      (async () => {
+        try {
+          await flushAutoSaveNow();
+          if (leavingPageId) {
+            await saveSlideVersion("Page changed", leavingPageId, { silent: true, updatePanel: false });
+            await flushLocalPersistenceNow();
+          }
+          await saveClassSession({ silent: true, flushLocal: true });
+        } catch (e) {
+          console.error("INFI-BOARD: background save after page change failed", e);
+        }
+      })();
     }
 
     function currentBlankBackground() {
@@ -11109,8 +11142,8 @@ const ClassroomOnboarding = (() => {
         doc = { id: docKey, classroomId: classroomId, pageId: pageId, versions: [] };
       }
 
-      const pageItemCopy = JSON.parse(JSON.stringify(item));
-      const annotationsCopy = JSON.parse(JSON.stringify(pageStrokes(pageId)));
+      const pageItemCopy = cloneForStorage(item);
+      const annotationsCopy = cloneForStorage(pageStrokes(pageId));
       const nextVer = doc.versions.length ? Math.max(...doc.versions.map(v => v.versionNumber)) + 1 : 1;
       const newVersion = {
         versionNumber: nextVer,
