@@ -22,8 +22,190 @@
 
   <style>
 /* ============================================
+   INFI-BOARD: TEACHMINT PERFORMANCE MODE
+   Auto-enabled on low-end Android / smart boards.
+   Reduces heavy GPU effects while keeping UI premium.
+   ============================================ */
+
+/* --- Performance Mode: disable heavy CSS effects --- */
+body.perf-mode *,
+body.perf-mode *::before,
+body.perf-mode *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  text-shadow: none !important;
+  filter: none !important;
+}
+
+body.perf-mode .co-logo-icon,
+body.perf-mode .co-card,
+body.perf-mode .topbar,
+body.perf-mode .sidebar,
+body.perf-mode .right-sidebar,
+body.perf-mode .tool-panel,
+body.perf-mode .floating-widget,
+body.perf-mode .app-dialog,
+body.perf-mode .popover,
+body.perf-mode .drawPopover,
+body.perf-mode .shapePopover,
+body.perf-mode .linePopover,
+body.perf-mode .eraserPopover,
+body.perf-mode .object-editor {
+  box-shadow: 0 2px 8px rgba(0,0,0,0.5) !important;
+}
+
+/* Disable infinite/continuous animations in perf mode */
+body.perf-mode .co-logo-icon {
+  animation: none !important;
+}
+
+body.perf-mode .save-status-dot,
+body.perf-mode .save-spinner,
+body.perf-mode [class*="pulse"],
+body.perf-mode [class*="spin"],
+body.perf-mode [class*="blink"] {
+  animation: none !important;
+}
+
+/* Reduce will-change in perf mode (let browser decide) */
+body.perf-mode * {
+  will-change: auto !important;
+}
+
+/* Disable heavy canvas shadow blur in perf mode */
+body.perf-mode canvas {
+  image-rendering: auto;
+}
+
+/* Simplify transitions in perf mode */
+body.perf-mode * {
+  transition-duration: 0.1s !important;
+}
+
+body.perf-mode .topbar,
+body.perf-mode .right-sidebar,
+body.perf-mode .tool-popover,
+body.perf-mode .app-dialog,
+body.perf-mode .history-panel,
+body.perf-mode .object-editor,
+body.perf-mode .save-status-container {
+  background-color: rgba(10, 14, 22, 0.96) !important;
+}
+
+body.perf-mode .thumb-card {
+  box-shadow: none !important;
+  contain: layout paint style;
+}
+
+body.perf-mode .class-splash,
+body.perf-mode .class-splash *,
+body.perf-mode .nu-send-btn *,
+body.perf-mode .export-progress-spinner {
+  animation: none !important;
+}
+
+/* Perf Mode Toggle badge in Settings */
+#perfModeToggleRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(251, 191, 36, 0.08);
+  border: 1px solid rgba(251, 191, 36, 0.2);
+  margin-top: 6px;
+}
+
+#perfModeToggleRow label {
+  font-weight: 700;
+  color: #fbbf24;
+  font-size: 13px;
+  cursor: pointer;
+  flex: 1;
+}
+
+#perfModeToggleRow .perf-badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(251, 191, 36, 0.18);
+  color: #fbbf24;
+  letter-spacing: 0.04em;
+}
+
+/* Date/time display replaces visible perf and sync status badges */
+#perfModeIndicator,
+#saveStatusContainer,
+#topDateTimeLeft,
+#testINFI-CLOUDBtn {
+  display: none !important;
+}
+
+.top-datetime {
+  position: fixed;
+  z-index: 90;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  background: rgba(8, 13, 24, 0.82);
+  color: #f8fafc;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.24);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.top-datetime-left {
+  top: 4px;
+  left: 4px;
+  color: #fbbf24;
+}
+
+.fullscreen-datetime {
+  position: fixed;
+  top: max(16px, calc(var(--safe-top) + 12px));
+  right: max(14px, calc(var(--safe-right) + 10px));
+  z-index: 98;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-width: 210px;
+  height: 38px;
+  padding: 0 13px;
+  border-radius: 13px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(8, 13, 24, 0.78);
+  color: #f8fafc;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+  pointer-events: none;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.24);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+body.fullscreen-active .top-datetime-left {
+  display: none;
+}
+
+body.fullscreen-active .fullscreen-datetime {
+  display: inline-flex;
+}
+
+/* ============================================
    NEW UI: Classroom Onboarding
-   BoardPDF Teacher Pro â€” Classroom Setup Screen
+   BoardPDF Teacher Pro - Classroom Setup Screen
    Premium Glassmorphism / Dark Gradient UI
    ============================================ */
 
@@ -42,7 +224,7 @@
     linear-gradient(180deg, #060a12 0%, #0b1a30 45%, #070b14 100%);
   overflow-y: auto;
   overflow-x: hidden;
-  animation: co-overlayIn 0.28s ease-out;
+  animation: co-overlayIn 0.18s ease-out;
   font-family: "Plus Jakarta Sans", Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
@@ -52,7 +234,7 @@
 }
 
 #classroomOnboarding.co-exiting {
-  animation: co-overlayOut 0.22s ease-in forwards;
+  animation: co-overlayOut 0.14s ease-in forwards;
   pointer-events: none;
 }
 
@@ -66,7 +248,7 @@
   align-items: center;
   justify-content: center;
   gap: clamp(10px, 1.5vh, 20px);
-  animation: co-slideUp 0.36s cubic-bezier(0.16, 1, 0.3, 1) 0.06s both;
+  animation: co-slideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1) 0.03s both;
   will-change: opacity, transform;
   flex-shrink: 0;
 }
@@ -91,7 +273,7 @@
   box-shadow:
     0 10px 40px rgba(37, 99, 235, 0.38),
     0 0 0 1px rgba(34, 211, 238, 0.22);
-  animation: co-logoPulse 3s ease-in-out infinite;
+  animation: co-logoPulse 2s ease-in-out infinite;
   will-change: transform, box-shadow;
   overflow: hidden;
 }
@@ -551,7 +733,7 @@
   opacity: 0;
   pointer-events: none;
   overflow: hidden;
-  transition: opacity 420ms ease-in-out;
+  transition: opacity 160ms ease-in-out;
 }
 
 .class-open-splash.hidden {
@@ -592,9 +774,9 @@
   inset: -42px;
   border-radius: inherit;
   background: radial-gradient(circle, rgba(34, 211, 238, 0.42), rgba(37, 99, 235, 0.2) 42%, transparent 72%);
-  filter: blur(16px);
+  filter: blur(8px);
   z-index: -1;
-  animation: classSplashAura 4s ease-in-out both;
+  animation: classSplashAura 650ms ease-out both;
 }
 
 .class-open-logo-ring::after {
@@ -607,8 +789,8 @@
   opacity: 0.88;
   z-index: 0;
   animation:
-    classSplashRingRotate 7s linear infinite,
-    classSplashRingPulse 4s ease-in-out both;
+    classSplashRingRotate 1.8s linear infinite,
+    classSplashRingPulse 650ms ease-out both;
 }
 
 .class-open-logo-glass {
@@ -628,9 +810,9 @@
     0 18px 80px rgba(2, 6, 23, 0.46),
     inset 0 1px 0 rgba(224, 242, 254, 0.14),
     inset 0 0 32px rgba(34, 211, 238, 0.08);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  animation: classSplashLogoZoom 4s ease-in-out both;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  animation: classSplashLogoZoom 650ms ease-out both;
 }
 
 .class-open-logo {
@@ -655,7 +837,7 @@
   text-shadow:
     0 0 18px rgba(34, 211, 238, 0.54),
     0 0 36px rgba(37, 99, 235, 0.28);
-  animation: classSplashTextPulse 4s ease-in-out both;
+  animation: classSplashTextPulse 650ms ease-out both;
 }
 
 @keyframes classSplashLogoZoom {
@@ -747,7 +929,7 @@
 }
 
 /* ==============================
-   Responsive â€” Short Screens
+   Responsive - Short Screens
    ============================== */
 
 /* For screens where height is tight (768px laptops, smart boards) */
@@ -811,7 +993,7 @@
   }
 }
 
-/* Very short screens (720px height â€” Android smart boards, 1280x720) */
+/* Very short screens (720px height - Android smart boards, 1280x720) */
 @media (max-height: 720px) {
   .co-container {
     gap: clamp(4px, 0.8vh, 8px);
@@ -912,7 +1094,7 @@
 }
 
 /* ==============================
-   Responsive â€” Narrow Screens
+   Responsive - Narrow Screens
    ============================== */
 
 @media (max-width: 600px) {
@@ -1038,6 +1220,10 @@
       --green: #16a34a;
       --red: #dc2626;
       --gold: #ca8a04;
+      --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+      --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
+      --motion-fast: 90ms;
+      --motion-medium: 150ms;
       --safe-top: env(safe-area-inset-top, 0px);
       --safe-right: env(safe-area-inset-right, 0px);
       --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -1088,6 +1274,7 @@
       display: flex;
       align-items: center;
       gap: 10px;
+      flex: 0 0 auto;
       padding-right: 12px;
       border-right: 1px solid rgba(255,255,255,0.1);
       margin-right: 4px;
@@ -1135,6 +1322,7 @@
       background: var(--panel);
       border-bottom: 1px solid var(--line);
       backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
     }
 
     .brand {
@@ -1163,7 +1351,9 @@
       gap: 12px;
       min-width: 0;
       overflow-x: auto;
-      scrollbar-width: none; /* Hide scrollbar */
+      scroll-behavior: smooth;
+      overscroll-behavior-inline: contain;
+      scrollbar-width: none;
     }
     .top-actions::-webkit-scrollbar {
       display: none;
@@ -1183,6 +1373,14 @@
       font-size: 14px;
       white-space: nowrap;
       box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      flex: 0 0 auto;
+      max-width: min(260px, 36vw);
+    }
+
+    #classroomChipText {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .classroom-chip-icon {
       width: 18px;
@@ -1241,10 +1439,30 @@
     button {
       cursor: pointer;
       white-space: nowrap;
+      transition:
+        transform var(--motion-fast) var(--ease-smooth),
+        background-color var(--motion-fast) var(--ease-smooth),
+        border-color var(--motion-fast) var(--ease-smooth),
+        color var(--motion-fast) var(--ease-smooth),
+        box-shadow var(--motion-fast) var(--ease-smooth);
     }
 
     button:hover {
       background: rgba(255, 255, 255, 0.2);
+      transform: translateY(-1px);
+    }
+
+    button:active {
+      transform: translateY(0) scale(0.98);
+    }
+
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    textarea:focus-visible {
+      outline: 2px solid rgba(125, 211, 252, 0.9);
+      outline-offset: 3px;
+      box-shadow: 0 0 0 5px rgba(56, 189, 248, 0.16);
     }
 
     button.active {
@@ -1522,6 +1740,54 @@
       white-space: nowrap;
     }
 
+    #status.top-clock-status {
+      min-width: 210px;
+      max-width: none;
+      height: 38px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      padding: 0 13px;
+      border-radius: 13px;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      background: rgba(8, 13, 24, 0.68);
+      color: #f8fafc;
+      font-size: 12px;
+      font-weight: 800;
+      line-height: 1;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+
+    .top-datetime-time {
+      color: #fbbf24;
+      font-size: 13px;
+      font-weight: 900;
+    }
+
+    .top-datetime-date {
+      color: #cbd5e1;
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    @media (max-width: 760px) {
+      .top-datetime-left {
+        display: none;
+      }
+
+      #status.top-clock-status {
+        min-width: 112px;
+        padding: 0 10px;
+      }
+
+      #status.top-clock-status .top-datetime-date {
+        display: none;
+      }
+    }
+
     .empty {
       text-align: center;
       color: #d8deee;
@@ -1642,6 +1908,10 @@
       pointer-events: none;
     }
 
+    .bottom-docks::-webkit-scrollbar {
+      display: none;
+    }
+
     .glass-pill {
       pointer-events: auto;
       display: flex;
@@ -1657,6 +1927,11 @@
       box-shadow: var(--dock-shadow);
       backdrop-filter: blur(20px) saturate(1.35);
       -webkit-backdrop-filter: blur(20px) saturate(1.35);
+      transition:
+        transform var(--motion-medium) var(--ease-spring),
+        background-color var(--motion-fast) var(--ease-smooth),
+        border-color var(--motion-fast) var(--ease-smooth),
+        box-shadow var(--motion-fast) var(--ease-smooth);
     }
 
     .tool-icon-btn,
@@ -1671,6 +1946,11 @@
       background: rgba(255, 255, 255, 0.12);
       border: 1px solid rgba(255, 255, 255, 0.1);
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      transition:
+        transform var(--motion-fast) var(--ease-smooth),
+        background var(--motion-fast) var(--ease-smooth),
+        border-color var(--motion-fast) var(--ease-smooth),
+        box-shadow var(--motion-fast) var(--ease-smooth);
     }
 
     .pill-action {
@@ -1681,6 +1961,7 @@
     .pill-action:hover {
       background: rgba(56, 189, 248, 0.26);
       border-color: rgba(125, 211, 252, 0.45);
+      transform: translateY(-1px);
     }
 
     .tool-icon-btn.active,
@@ -1731,6 +2012,8 @@
       box-shadow: 0 24px 70px rgba(0, 0, 0, 0.56);
       backdrop-filter: blur(22px) saturate(1.25);
       -webkit-backdrop-filter: blur(22px) saturate(1.25);
+      animation: panelFloatIn var(--motion-medium) var(--ease-spring) both;
+      transform-origin: bottom right;
     }
 
     .popover-tabs,
@@ -1915,11 +2198,18 @@
       backdrop-filter: blur(24px) saturate(1.2);
       -webkit-backdrop-filter: blur(24px) saturate(1.2);
       transform: translateX(calc(-100% - 28px));
-      transition: transform 180ms ease;
+      opacity: 0;
+      pointer-events: none;
+      transition:
+        transform var(--motion-medium) var(--ease-spring),
+        opacity var(--motion-fast) var(--ease-smooth);
+      will-change: transform, opacity;
     }
 
     .right-sidebar.open {
       transform: translateX(0);
+      opacity: 1;
+      pointer-events: auto;
     }
 
     .sidebar-head {
@@ -2027,11 +2317,18 @@
       line-height: 1.15;
       text-align: center;
       white-space: normal;
+      transition:
+        transform var(--motion-fast) var(--ease-smooth),
+        background-color var(--motion-fast) var(--ease-smooth),
+        border-color var(--motion-fast) var(--ease-smooth),
+        box-shadow var(--motion-fast) var(--ease-smooth);
     }
 
     .utility-card:hover {
       background: rgba(34, 211, 238, 0.18);
       border-color: rgba(125, 211, 252, 0.45);
+      transform: translateY(-2px);
+      box-shadow: 0 14px 30px rgba(0, 0, 0, 0.24);
     }
 
     .utility-card svg {
@@ -2061,6 +2358,7 @@
         rgba(11, 13, 24, 0.96);
       box-shadow: 0 24px 80px rgba(0, 0, 0, 0.62);
       overflow: hidden;
+      animation: panelFloatIn var(--motion-medium) var(--ease-spring) both;
     }
 
     .app-dialog-head {
@@ -2603,15 +2901,74 @@
 
     @media (max-width: 900px), (orientation: portrait) {
 
-    .topbar { flex-wrap: wrap; }
-      .top-actions { justify-content: flex-start; overflow-x: auto; }
+      .topbar {
+        min-height: 62px;
+        padding: 8px 10px;
+      }
+      .top-actions {
+        justify-content: flex-start;
+        overflow-x: auto;
+        flex-wrap: nowrap;
+        gap: 8px;
+        padding-bottom: 2px;
+        scroll-snap-type: x proximity;
+        -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 26px), transparent);
+        mask-image: linear-gradient(90deg, #000 calc(100% - 26px), transparent);
+      }
+      .top-actions > * {
+        flex: 0 0 auto;
+        scroll-snap-align: start;
+      }
+      .brand-compact {
+        gap: 8px;
+        padding-right: 10px;
+        margin-right: 0;
+      }
+      .brand-name {
+        max-width: 86px;
+        white-space: normal;
+        line-height: 1.05;
+        font-size: 15px;
+      }
+      .classroom-chip {
+        max-width: 142px;
+        padding: 0 12px;
+      }
+      #switchClassroomBtn,
+      #clearBtn,
+      #openBtn,
+      #exportPdfBtn,
+      #testINFI-CLOUDBtn {
+        height: 40px;
+        padding-inline: 14px;
+        font-size: 13px;
+      }
+      .save-status-container {
+        top: max(70px, calc(var(--safe-top) + 66px));
+        right: max(10px, calc(var(--safe-right) + 10px));
+        max-width: calc(100vw - 78px);
+      }
+      #saveStatusText {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
       .bottom-docks {
         left: 8px;
         right: 8px;
         bottom: 8px;
         gap: 8px;
+        justify-content: flex-start;
+        overflow-x: auto;
+        overflow-y: visible;
+        padding: 0 2px 4px;
+        pointer-events: auto;
+        scroll-snap-type: x proximity;
+        scrollbar-width: none;
       }
       .glass-pill {
+        flex: 0 0 auto;
+        scroll-snap-align: start;
         min-height: 50px;
         padding: 4px;
         border-radius: 17px;
@@ -2657,7 +3014,7 @@
       transform: translateY(120%);
       opacity: 0;
       pointer-events: none;
-      transition: opacity 0.28s ease, transform 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+      transition: opacity 0.16s ease, transform 0.18s cubic-bezier(0.16, 1, 0.3, 1);
       will-change: opacity, transform;
     }
     .pwa-install-banner.show {
@@ -2701,7 +3058,7 @@
       border-radius: 10px;
       border: none;
       cursor: pointer;
-      transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+      transition: transform var(--motion-fast) var(--ease-smooth), box-shadow var(--motion-fast) var(--ease-smooth), background var(--motion-fast) var(--ease-smooth);
     }
     .pwa-btn-install {
       background: linear-gradient(180deg, rgba(56, 189, 248, 0.95), rgba(37, 99, 235, 0.88));
@@ -2729,7 +3086,7 @@
     }
     @media (max-width: 600px) {
       .pwa-install-banner {
-        bottom: max(16px, calc(var(--safe-bottom) + 12px));
+        bottom: max(76px, calc(var(--safe-bottom) + 72px));
         right: max(16px, calc(var(--safe-right) + 12px));
         left: max(16px, calc(var(--safe-left) + 12px));
         width: auto;
@@ -2757,7 +3114,7 @@
       backdrop-filter: blur(22px);
       -webkit-backdrop-filter: blur(22px);
       overflow: hidden;
-      animation: historyPanelIn 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+      animation: historyPanelIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
     }
 
     .history-panel.hidden {
@@ -3004,7 +3361,7 @@
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
       opacity: 0;
-      transition: opacity 0.3s ease, transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      transition: opacity 0.16s ease, transform 0.18s cubic-bezier(0.16, 1, 0.3, 1);
       will-change: opacity, transform;
     }
     .fs-status-toast.show {
@@ -3090,7 +3447,7 @@
       border-radius: 12px;
       backdrop-filter: blur(8px);
       -webkit-backdrop-filter: blur(8px);
-      transition: opacity 0.3s ease;
+      transition: opacity 0.16s ease;
       box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
     }
     .save-status-dot {
@@ -3099,13 +3456,28 @@
       border-radius: 50%;
       background: #22c55e;
       box-shadow: 0 0 8px #22c55e;
-      transition: background 0.3s ease, box-shadow 0.3s ease;
+      transition: background 0.16s ease, box-shadow 0.16s ease;
     }
     .save-status-dot.saving {
       background: #eab308;
       box-shadow: 0 0 8px #eab308;
-      animation: pulseSaving 1.2s infinite ease-in-out;
+      animation: pulseSaving 0.75s infinite ease-in-out;
     }
+
+    @media (max-width: 900px), (orientation: portrait) {
+      .save-status-container {
+        top: max(70px, calc(var(--safe-top) + 66px));
+        right: max(10px, calc(var(--safe-right) + 10px));
+        max-width: calc(100vw - 78px);
+      }
+
+      #saveStatusText {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+    }
+
     @keyframes pulseSaving {
       0%, 100% { opacity: 0.5; }
       50% { opacity: 1; }
@@ -3172,7 +3544,7 @@
       place-items: center;
       backdrop-filter: blur(10px);
       -webkit-backdrop-filter: blur(10px);
-      transition: opacity 0.3s ease;
+      transition: opacity 0.16s ease;
       will-change: opacity;
     }
     .export-progress-overlay.hidden {
@@ -3199,7 +3571,7 @@
       border: 4px solid rgba(255, 255, 255, 0.1);
       border-top-color: #eab308;
       border-radius: 50%;
-      animation: spin 1s linear infinite;
+      animation: spin 0.75s linear infinite;
       will-change: transform;
     }
     .export-progress-title {
@@ -3212,6 +3584,18 @@
       font-weight: 600;
       color: var(--muted);
     }
+
+    @keyframes panelFloatIn {
+      from {
+        opacity: 0;
+        transform: translate3d(0, 6px, 0) scale(0.99);
+      }
+      to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+      }
+    }
+
     @keyframes spin {
       to { transform: rotate(360deg); }
     }
@@ -3223,6 +3607,27 @@
     .glass-pill {
       transform: translateZ(0);
       backface-visibility: hidden;
+    }
+
+    .topbar,
+    #sidebarToggleTop,
+    .glass-pill,
+    .tool-popover,
+    .right-sidebar,
+    .widget,
+    .object-editor,
+    .history-panel,
+    .pwa-install-banner,
+    .preview-banner,
+    .export-progress-overlay,
+    .save-status-container {
+      backdrop-filter: blur(10px) saturate(1.08);
+      -webkit-backdrop-filter: blur(10px) saturate(1.08);
+    }
+
+    .app-dialog-backdrop {
+      backdrop-filter: blur(5px);
+      -webkit-backdrop-filter: blur(5px);
     }
 
     .app.is-drawing .topbar,
@@ -3249,11 +3654,11 @@
     }
 
     /* ============================================
-       NEW UI UPDATES — INFI-CLOUD Send / Upload /
+       NEW UI UPDATES â€” INFI-CLOUD Send / Upload /
        Download / Sync animations
        ============================================ */
 
-    /* ---- 1) Animated "Send" button — used on Test INFI-CLOUD Save ---- */
+    /* ---- 1) Animated "Send" button â€” used on Test INFI-CLOUD Save ---- */
     #testINFI-CLOUDBtn.nu-send-btn {
       --primary: #22d3ee;
       --neutral-1: #10192b;
@@ -3271,7 +3676,9 @@
       align-items: center;
       justify-content: center;
       position: relative;
-      transition: all 0.3s ease;
+      transition:
+        transform var(--motion-fast) var(--ease-smooth),
+        box-shadow var(--motion-fast) var(--ease-smooth);
       min-width: 190px;
       padding: 0 20px;
       height: 44px;
@@ -3299,7 +3706,10 @@
         linear-gradient(to bottom, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.02))
           border-box;
       z-index: 0;
-      transition: all 0.4s ease;
+      transition:
+        transform var(--motion-medium) var(--ease-smooth),
+        background var(--motion-medium) var(--ease-smooth),
+        border-color var(--motion-medium) var(--ease-smooth);
     }
     #testINFI-CLOUDBtn.nu-send-btn:hover::after {
       transform: scale(1.03, 1.08);
@@ -3316,7 +3726,7 @@
       bottom: 0;
       margin: auto;
       transform: scale(1.1);
-      transition: all 0.3s ease;
+      transition: transform var(--motion-fast) var(--ease-smooth);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -3332,7 +3742,7 @@
       overflow: hidden;
       z-index: 1;
       opacity: 0;
-      transition: opacity 0.4s ease;
+      transition: opacity 0.18s ease;
       inset: -2px -3.5px;
     }
     #testINFI-CLOUDBtn.nu-send-btn .nu-outline::before {
@@ -3345,7 +3755,7 @@
         white 80%,
         transparent 100%
       );
-      animation: nu-spin 2s linear infinite;
+      animation: nu-spin 1s linear infinite;
       animation-play-state: paused;
     }
     @keyframes nu-spin {
@@ -3359,15 +3769,15 @@
     #testINFI-CLOUDBtn.nu-send-btn .nu-state p span {
       display: block;
       opacity: 0;
-      animation: nu-slideDown 0.8s ease forwards calc(var(--i) * 0.03s);
+      animation: nu-slideDown 0.32s ease forwards calc(var(--i) * 0.015s);
     }
     #testINFI-CLOUDBtn.nu-send-btn:hover p span {
       opacity: 1;
-      animation: nu-wave 0.5s ease forwards calc(var(--i) * 0.02s);
+      animation: nu-wave 0.26s ease forwards calc(var(--i) * 0.01s);
     }
     #testINFI-CLOUDBtn.nu-send-btn.is-sent p span {
       opacity: 1;
-      animation: nu-disapear 0.6s ease forwards calc(var(--i) * 0.03s);
+      animation: nu-disapear 0.32s ease forwards calc(var(--i) * 0.015s);
     }
     @keyframes nu-wave {
       30% { opacity: 1; transform: translateY(4px) translateX(0) rotate(0); }
@@ -3375,20 +3785,20 @@
       100% { opacity: 1; transform: translateY(0) translateX(0) rotate(0); }
     }
     @keyframes nu-slideDown {
-      0% { opacity: 0; transform: translateY(-20px) translateX(5px) rotate(-90deg); color: var(--primary); filter: blur(5px); }
-      30% { opacity: 1; transform: translateY(4px) translateX(0) rotate(0); filter: blur(0); }
+      0% { opacity: 0; transform: translateY(-10px) translateX(3px) rotate(-45deg); color: var(--primary); }
+      30% { opacity: 1; transform: translateY(3px) translateX(0) rotate(0); }
       50% { opacity: 1; transform: translateY(-3px) translateX(0) rotate(0); }
       100% { opacity: 1; transform: translateY(0) translateX(0) rotate(0); }
     }
     @keyframes nu-disapear {
       from { opacity: 1; }
-      to { opacity: 0; transform: translateX(5px) translateY(20px); color: var(--primary); filter: blur(5px); }
+      to { opacity: 0; transform: translateX(4px) translateY(12px); color: var(--primary); }
     }
 
     /* Plane icon */
-    #testINFI-CLOUDBtn.nu-send-btn .nu-state--default .nu-icon svg { animation: nu-land 0.6s ease forwards; }
+    #testINFI-CLOUDBtn.nu-send-btn .nu-state--default .nu-icon svg { animation: nu-land 0.28s ease forwards; }
     #testINFI-CLOUDBtn.nu-send-btn:hover .nu-state--default .nu-icon { transform: rotate(45deg) scale(1.1); }
-    #testINFI-CLOUDBtn.nu-send-btn.is-sent .nu-state--default svg { animation: nu-takeOff 0.8s linear forwards; }
+    #testINFI-CLOUDBtn.nu-send-btn.is-sent .nu-state--default svg { animation: nu-takeOff 0.42s linear forwards; }
     #testINFI-CLOUDBtn.nu-send-btn.is-sent .nu-state--default .nu-icon { transform: rotate(0) scale(1.1); }
     @keyframes nu-takeOff {
       0% { opacity: 1; }
@@ -3396,8 +3806,8 @@
       100% { opacity: 0; transform: translateX(140px) rotate(45deg) scale(0); }
     }
     @keyframes nu-land {
-      0% { transform: translateX(-60px) translateY(30px) rotate(-50deg) scale(2); opacity: 0; filter: blur(3px); }
-      100% { transform: translateX(0) translateY(0) rotate(0); opacity: 1; filter: blur(0); }
+      0% { transform: translateX(-28px) translateY(14px) rotate(-35deg) scale(1.4); opacity: 0; }
+      100% { transform: translateX(0) translateY(0) rotate(0); opacity: 1; }
     }
 
     /* Contrail */
@@ -3411,7 +3821,7 @@
       background: linear-gradient(to right, transparent, rgba(255, 255, 255, 0.5));
     }
     #testINFI-CLOUDBtn.nu-send-btn.is-sent .nu-state--default .nu-icon::before {
-      animation: nu-contrail 0.8s linear forwards;
+      animation: nu-contrail 0.42s linear forwards;
     }
     @keyframes nu-contrail {
       0% { width: 0; opacity: 1; }
@@ -3434,16 +3844,16 @@
     #testINFI-CLOUDBtn.nu-send-btn.is-sent .nu-state--sent { display: flex; }
     #testINFI-CLOUDBtn.nu-send-btn.is-sent .nu-state--sent span {
       opacity: 0;
-      animation: nu-slideDown 0.8s ease forwards calc(var(--i) * 0.2s);
+      animation: nu-slideDown 0.32s ease forwards calc(var(--i) * 0.06s);
     }
     #testINFI-CLOUDBtn.nu-send-btn.is-sent .nu-state--sent .nu-icon svg {
       opacity: 0;
-      animation: nu-appear 1.2s ease forwards 0.8s;
+      animation: nu-appear 0.42s ease forwards 0.18s;
     }
     @keyframes nu-appear {
-      0% { opacity: 0; transform: scale(4) rotate(-40deg); color: var(--primary); filter: blur(4px); }
-      30% { opacity: 1; transform: scale(0.6); filter: blur(1px); }
-      50% { opacity: 1; transform: scale(1.2); filter: blur(0); }
+      0% { opacity: 0; transform: scale(1.8) rotate(-25deg); color: var(--primary); }
+      30% { opacity: 1; transform: scale(0.8); }
+      50% { opacity: 1; transform: scale(1.08); }
       100% { opacity: 1; transform: scale(1); }
     }
 
@@ -3482,10 +3892,12 @@
       --zoom-from: 1.75;
       --zoom-via: 0.75;
       --zoom-to: 1;
-      --duration: 1s;
+      --duration: 0.45s;
     }
     #openBtn.nu-upload-btn:hover path[data-path="box"] {
-      transition: all 0.3s var(--ease);
+      transition:
+        fill 0.3s var(--ease),
+        transform 0.3s var(--ease);
       animation: nu-has-saved var(--duration) var(--ease) forwards;
       fill: hsl(var(--nu-color-has) / 0.35);
     }
@@ -3533,7 +3945,10 @@
       font-weight: 700;
       gap: 8px;
       border-radius: 22px;
-      transition: 0.2s;
+      transition:
+        transform var(--motion-fast) var(--ease-smooth),
+        background var(--motion-fast) var(--ease-smooth),
+        box-shadow var(--motion-fast) var(--ease-smooth);
       border: 1px solid rgba(253, 230, 138, 0.72);
       background: linear-gradient(180deg, #fde68a, #f59e0b);
       box-shadow: 0 10px 24px rgba(245, 158, 11, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.44);
@@ -3553,7 +3968,7 @@
     .nu-cloud-loader {
       --nu-cloud-color: #4387f4;
       --nu-arrows-color: #a9c9ff;
-      --nu-time-animation: 1s;
+      --nu-time-animation: 0.7s;
       display: none;
       align-items: center;
       width: 20px;
@@ -3577,7 +3992,6 @@
     .nu-cloud-loader g.nu-cloud-arrows {
       transform-origin: 50% 72.8938%;
       fill: var(--nu-arrows-color);
-      filter: drop-shadow(0 0 4px rgba(0,0,0,0.6));
       animation: nu-cloud-rotation var(--nu-time-animation) linear infinite;
     }
     .nu-cloud-loader .nu-cloud-shapes g g circle {
@@ -3610,6 +4024,1251 @@
       100% { cx: 80; cy: 60; r: 15; }
     }
 
+    /* ============================================
+       PW-style compact slide navigator
+       ============================================ */
+    #sidebarToggleTop.pw-sidebar-handle {
+      position: fixed;
+      top: max(88px, calc(var(--safe-top) + 84px));
+      left: max(0px, var(--safe-left));
+      z-index: 58;
+      width: 42px;
+      height: 58px;
+      border-radius: 0 16px 16px 0;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-left: 0;
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.06)),
+        rgba(44, 47, 56, 0.92);
+      color: #e8e5ff;
+      box-shadow: 0 14px 30px rgba(0, 0, 0, 0.34);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      transition: opacity 140ms ease, transform 160ms ease, background 140ms ease;
+    }
+
+    #sidebarToggleTop.pw-sidebar-handle:hover {
+      background:
+        linear-gradient(180deg, rgba(196, 181, 253, 0.22), rgba(255, 255, 255, 0.07)),
+        rgba(44, 47, 56, 0.96);
+    }
+
+    #sidebarToggleTop.pw-sidebar-handle[aria-expanded="true"] {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateX(-12px);
+    }
+
+    #sidebarToggleTop.pw-sidebar-handle svg {
+      width: 18px;
+      height: 18px;
+      color: #f2efff;
+    }
+
+    .right-sidebar.pw-sidebar {
+      top: max(72px, calc(var(--safe-top) + 68px));
+      left: max(10px, calc(var(--safe-left) + 8px));
+      bottom: max(62px, calc(var(--safe-bottom) + 58px));
+      z-index: 57;
+      width: min(300px, calc(100vw - 24px));
+      border-radius: 20px;
+      border: 1px solid rgba(180, 150, 255, 0.22);
+      background:
+        radial-gradient(circle at 20% 0%, rgba(103, 37, 67, 0.46), transparent 42%),
+        linear-gradient(180deg, rgba(22, 12, 20, 0.96), rgba(8, 8, 14, 0.94));
+      box-shadow: 0 24px 68px rgba(0, 0, 0, 0.62), 0 0 0 1px rgba(167, 139, 250, 0.06);
+      backdrop-filter: blur(18px) saturate(1.08);
+      -webkit-backdrop-filter: blur(18px) saturate(1.08);
+      transform: translateX(calc(-100% - 22px));
+      transition: transform 170ms cubic-bezier(0.16, 1, 0.3, 1), opacity 130ms ease;
+    }
+
+    .right-sidebar.pw-sidebar.open {
+      transform: translateX(0);
+    }
+
+    .pw-sidebar .sidebar-head {
+      min-height: 52px;
+      padding: 8px 10px 8px 14px;
+      border-bottom: 1px solid rgba(180, 150, 255, 0.14);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02));
+    }
+
+    .pw-sidebar .sidebar-title strong {
+      color: #ffffff;
+      font-size: 15px;
+      line-height: 1.1;
+      letter-spacing: 0.01em;
+    }
+
+    .pw-sidebar .sidebar-title span {
+      color: rgba(226, 232, 240, 0.62);
+      font-size: 10px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .pw-sidebar #sidebarCloseBtn {
+      width: 38px;
+      height: 38px;
+      min-height: 38px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.1);
+      color: #f3f0ff;
+      border: 1px solid rgba(255, 255, 255, 0.13);
+    }
+
+    .pw-sidebar .sidebar-body {
+      gap: 7px;
+      padding: 9px;
+      overflow: hidden;
+    }
+
+    .pw-sidebar .sidebar-tabs.pw-sidebar-iconbar {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 7px;
+      padding: 7px;
+      border-radius: 17px;
+      background: rgba(13, 11, 20, 0.78);
+      border: 1px solid rgba(180, 150, 255, 0.14);
+    }
+
+    .pw-sidebar .pw-sidebar-icon {
+      height: 44px;
+      min-height: 44px;
+      padding: 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      border-radius: 14px;
+      border: 1px solid rgba(196, 181, 253, 0.16);
+      background: rgba(74, 54, 124, 0.28);
+      color: #ddd6fe;
+      box-shadow: none;
+    }
+
+    .pw-sidebar .pw-sidebar-icon.active {
+      color: #ffffff;
+      background: linear-gradient(180deg, rgba(167, 139, 250, 0.42), rgba(91, 33, 182, 0.42));
+      border-color: rgba(196, 181, 253, 0.45);
+    }
+
+    .pw-sidebar .pw-sidebar-icon.is-hidden {
+      color: #f3e8ff !important;
+      border-color: rgba(196, 181, 253, 0.24) !important;
+      background: rgba(124, 58, 237, 0.16) !important;
+    }
+
+    .pw-sidebar .pw-sidebar-icon.pw-danger {
+      color: #fecaca;
+      background: rgba(127, 29, 29, 0.28);
+      border-color: rgba(248, 113, 113, 0.26);
+    }
+
+    .pw-sidebar .pw-sidebar-icon svg {
+      width: 18px;
+      height: 18px;
+      stroke-width: 2.35;
+    }
+
+    .pw-sidebar .pw-sidebar-icon span {
+      font-size: 9px;
+      font-weight: 900;
+      letter-spacing: 0.02em;
+      line-height: 1;
+    }
+
+    .pw-sidebar #slidesPanel.active {
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      overflow: hidden;
+      padding: 0;
+    }
+
+    .pw-sidebar .thumb-tools {
+      flex: 0 0 auto;
+      position: relative;
+      z-index: 4;
+      display: grid;
+      grid-template-rows: repeat(2, minmax(36px, auto));
+      grid-auto-flow: column;
+      grid-auto-columns: max-content;
+      align-items: stretch;
+      gap: 6px;
+      padding: 8px;
+      margin: 0;
+      border-radius: 15px;
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.025)),
+        rgba(10, 8, 16, 0.84);
+      border: 1px solid rgba(180, 150, 255, 0.16);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.24);
+      overflow-x: auto;
+      overflow-y: hidden;
+      overscroll-behavior-inline: contain;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(196, 181, 253, 0.36) transparent;
+    }
+
+    .pw-sidebar .thumb-tools .compact-row {
+      display: contents;
+    }
+
+    .pw-sidebar .thumb-tools .compact-row::-webkit-scrollbar {
+      display: none;
+    }
+
+    .pw-sidebar .thumb-tools::-webkit-scrollbar {
+      height: 5px;
+    }
+
+    .pw-sidebar .thumb-tools::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    .pw-sidebar .thumb-tools::-webkit-scrollbar-thumb {
+      background: rgba(196, 181, 253, 0.34);
+      border-radius: 999px;
+    }
+
+    .pw-sidebar .thumb-tools button,
+    .pw-sidebar .thumb-tools .control {
+      min-height: 36px;
+      height: 36px;
+      min-width: max-content;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 0 11px;
+      border-radius: 11px;
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      background: rgba(255, 255, 255, 0.075);
+      color: #eef2ff;
+      font-size: 12px;
+      font-weight: 850;
+      line-height: 1;
+      white-space: nowrap;
+      flex: 0 0 auto;
+    }
+
+    .pw-sidebar .thumb-tools button:hover,
+    .pw-sidebar .thumb-tools .control:hover {
+      border-color: rgba(196, 181, 253, 0.34);
+      background: rgba(124, 58, 237, 0.22);
+    }
+
+    .pw-sidebar .thumb-tools .top-icon-btn {
+      width: 36px;
+      min-width: 36px;
+      padding: 0;
+    }
+
+    .pw-sidebar .thumb-tools #saveClassBtn,
+    .pw-sidebar .thumb-tools #whiteBoardBtn,
+    .pw-sidebar .thumb-tools #greenBoardBtn {
+      min-width: 74px;
+    }
+
+    .pw-sidebar .thumb-tools #exportBtn,
+    .pw-sidebar .thumb-tools #pngBtn,
+    .pw-sidebar .thumb-tools #fitScreenBtn,
+    .pw-sidebar .thumb-tools #fitWidthBtn {
+      min-width: 108px;
+    }
+
+    .pw-sidebar .thumb-tools #importBgBtn {
+      min-width: 142px;
+    }
+
+    .pw-sidebar .thumb-tools .control input {
+      width: 18px;
+      height: 18px;
+      margin: 0;
+      accent-color: #a78bfa;
+    }
+
+    .pw-sidebar #perfModeToggleRow {
+      min-width: 258px;
+      height: 36px;
+      margin: 0;
+      padding: 0 10px;
+      flex: 0 0 auto;
+      align-self: stretch;
+      background: rgba(251, 191, 36, 0.12);
+      border-color: rgba(251, 191, 36, 0.26);
+    }
+
+    .pw-sidebar #perfModeToggleRow label {
+      font-size: 12px;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .pw-sidebar #perfModeToggleRow .perf-badge {
+      flex: 0 0 auto;
+    }
+
+    .pw-sidebar #perfModeToggleRow input {
+      flex: 0 0 auto;
+    }
+
+    .pw-sidebar .thumbs {
+      flex: 1 1 auto;
+      min-height: 0;
+      padding: 6px;
+      overflow-y: auto;
+      border-radius: 17px;
+      border: 1px solid rgba(180, 150, 255, 0.14);
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.01)),
+        rgba(5, 5, 10, 0.62);
+    }
+
+    .pw-sidebar .thumbs.is-collapsed {
+      flex: 0 0 auto;
+      min-height: 0;
+    }
+
+    .pw-sidebar .thumb-header {
+      position: relative;
+      top: auto;
+      z-index: 1;
+      min-height: 42px;
+      margin: 0 0 7px;
+      padding: 2px 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: rgba(8, 8, 14, 0.95);
+      border-bottom: 1px solid rgba(180, 150, 255, 0.1);
+      border-radius: 12px;
+    }
+
+    .pw-thumb-heading {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+    }
+
+    .pw-thumb-count {
+      min-width: 24px;
+      height: 22px;
+      padding: 0 7px;
+      margin: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 999px;
+      background: rgba(167, 139, 250, 0.18);
+      color: #ddd6fe;
+      font-size: 11px;
+    }
+
+    .pw-thumb-toggle {
+      min-height: 36px;
+      height: 36px;
+      padding: 0 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #d8d4ff;
+      font-size: 10px;
+      font-weight: 900;
+    }
+
+    .pw-thumb-toggle svg {
+      width: 14px;
+      height: 14px;
+    }
+
+    .pw-sidebar #thumbList {
+      display: grid;
+      gap: 7px;
+      padding-bottom: 4px;
+    }
+
+    .pw-sidebar .thumb-card.pw-thumb-card {
+      min-height: 86px;
+      margin: 0;
+      padding: 6px 42px 6px 6px;
+      border-radius: 15px;
+      border: 1px solid rgba(148, 120, 220, 0.2);
+      background:
+        radial-gradient(circle at 25% 18%, rgba(88, 28, 48, 0.52), transparent 48%),
+        linear-gradient(180deg, rgba(30, 20, 31, 0.96), rgba(8, 8, 13, 0.96));
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
+      transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease, background 150ms ease;
+    }
+
+    .pw-sidebar .thumb-card.pw-thumb-card.active {
+      border-color: #c4b5fd;
+      background:
+        radial-gradient(circle at 30% 14%, rgba(109, 40, 217, 0.34), transparent 48%),
+        linear-gradient(180deg, rgba(28, 20, 38, 0.98), rgba(9, 8, 16, 0.98));
+      box-shadow: 0 0 0 1px rgba(196, 181, 253, 0.32), 0 0 24px rgba(167, 139, 250, 0.32);
+    }
+
+    .pw-sidebar .thumb-card.pw-thumb-card.dragging {
+      opacity: 0.78;
+      transform: scale(0.985);
+      border-color: rgba(216, 180, 254, 0.85);
+    }
+
+    .pw-thumb-preview {
+      width: 100%;
+      height: 56px;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      border-radius: 11px;
+      background:
+        radial-gradient(circle at 50% 40%, rgba(127, 29, 29, 0.4), rgba(7, 7, 12, 0.92) 70%),
+        #120409;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .pw-sidebar .thumb-card canvas {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      border-radius: 9px;
+      background: transparent;
+    }
+
+    .pw-sidebar .thumb-label {
+      margin: 4px 0 0;
+      color: rgba(226, 232, 240, 0.76);
+      font-size: 10px;
+      font-weight: 800;
+      text-align: left;
+    }
+
+    .pw-thumb-number {
+      position: absolute;
+      right: 9px;
+      top: 32px;
+      min-width: 30px;
+      height: 30px;
+      padding: 0 7px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 11px;
+      background: rgba(255, 255, 255, 0.1);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 950;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .pw-thumb-lock {
+      position: absolute;
+      right: 10px;
+      top: 8px;
+      width: 28px;
+      height: 28px;
+      display: grid;
+      place-items: center;
+      border-radius: 10px;
+      background: rgba(4, 4, 9, 0.72);
+      border: 1px solid rgba(196, 181, 253, 0.2);
+      color: #c4b5fd;
+    }
+
+    .pw-thumb-lock svg {
+      width: 15px;
+      height: 15px;
+    }
+
+    .pw-sidebar .thumb-actions.pw-thumb-overlay {
+      left: 10px;
+      right: 50px;
+      top: auto;
+      bottom: 7px;
+      display: flex;
+      justify-content: flex-start;
+      gap: 6px;
+      opacity: 0;
+      transform: translateY(4px);
+      pointer-events: none;
+      transition: opacity 140ms ease, transform 140ms ease;
+    }
+
+    .pw-sidebar .thumb-card.active .thumb-actions.pw-thumb-overlay {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+
+    .pw-sidebar .thumb-actions.pw-thumb-overlay button {
+      width: 30px;
+      height: 30px;
+      border-radius: 10px;
+      background: rgba(7, 7, 12, 0.74);
+      color: #efeaff;
+      border: 1px solid rgba(196, 181, 253, 0.22);
+    }
+
+    .pw-sidebar .thumb-actions.pw-thumb-overlay button:hover {
+      background: rgba(91, 33, 182, 0.42);
+    }
+
+    .pw-sidebar .thumb-actions.pw-thumb-overlay button.pw-thumb-delete {
+      color: #fecaca;
+      border-color: rgba(248, 113, 113, 0.26);
+    }
+
+    .pw-sidebar .thumb-card.is-favorite .pw-thumb-favorite {
+      color: #fde68a;
+      border-color: rgba(250, 204, 21, 0.4);
+      background: rgba(113, 63, 18, 0.42);
+    }
+
+    .pw-sidebar .creator-credit.sidebar-credit {
+      padding: 2px 0 0;
+      color: rgba(226, 232, 240, 0.7);
+      font-size: 10px;
+      letter-spacing: 0.14em;
+    }
+
+    .app.fullscreen-active .right-sidebar.pw-sidebar,
+    body.fullscreen-active .right-sidebar.pw-sidebar {
+      top: max(58px, calc(var(--safe-top) + 54px)) !important;
+      bottom: max(74px, calc(var(--safe-bottom) + 70px)) !important;
+    }
+
+    body.fullscreen-active #sidebarToggleTop.pw-sidebar-handle,
+    .app.fullscreen-active #sidebarToggleTop.pw-sidebar-handle {
+      top: max(22px, calc(var(--safe-top) + 18px));
+      left: max(0px, var(--safe-left));
+    }
+
+    @media (max-width: 760px), (orientation: portrait) {
+      .right-sidebar.pw-sidebar {
+        top: max(78px, calc(var(--safe-top) + 74px));
+        bottom: max(76px, calc(var(--safe-bottom) + 70px));
+        width: min(304px, calc(100vw - 20px));
+        left: max(8px, calc(var(--safe-left) + 6px));
+      }
+
+      .pw-sidebar .thumb-card.pw-thumb-card {
+        min-height: 86px;
+      }
+
+      .pw-thumb-preview {
+        height: 58px;
+      }
+    }
+
+    body.perf-mode #sidebarToggleTop.pw-sidebar-handle,
+    body.perf-mode .right-sidebar.pw-sidebar,
+    body.perf-mode .pw-sidebar .thumb-card.pw-thumb-card,
+    body.perf-mode .pw-sidebar .thumb-tools,
+    body.perf-mode .pw-sidebar .thumbs,
+    body.perf-mode .pw-sidebar .sidebar-tabs.pw-sidebar-iconbar {
+      box-shadow: none !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+    }
+
+    body.perf-mode .right-sidebar.pw-sidebar {
+      background: rgba(8, 8, 14, 0.98) !important;
+      transition-duration: 100ms !important;
+    }
+
+    body.perf-mode .pw-sidebar .thumb-card.pw-thumb-card.active {
+      box-shadow: 0 0 0 1px rgba(196, 181, 253, 0.45) !important;
+    }
+
+
+    /* ============================================
+       FINAL PW CLEAN SIDEBAR PATCH — compact slide navigator only
+       ============================================ */
+    #sidebarToggleTop.pw-sidebar-handle {
+      top: max(88px, calc(var(--safe-top) + 84px)) !important;
+      left: max(0px, var(--safe-left)) !important;
+      z-index: 118 !important;
+      width: 28px !important;
+      height: 76px !important;
+      min-width: 28px !important;
+      min-height: 76px !important;
+      padding: 0 !important;
+      border-radius: 0 10px 10px 0 !important;
+      border: 1px solid rgba(148, 163, 184, 0.22) !important;
+      border-left: 0 !important;
+      background: linear-gradient(180deg, #34343d, #191920) !important;
+      color: #d8cffd !important;
+      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.32) !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      transform: translateX(0) !important;
+    }
+
+    #sidebarToggleTop.pw-sidebar-handle:hover {
+      background: linear-gradient(180deg, #45434f, #22212a) !important;
+      color: #f3e8ff !important;
+    }
+
+    #sidebarToggleTop.pw-sidebar-handle[aria-expanded="true"] {
+      opacity: 0 !important;
+      pointer-events: none !important;
+      transform: translateX(-18px) !important;
+    }
+
+    #sidebarToggleTop.pw-sidebar-handle svg {
+      width: 16px !important;
+      height: 16px !important;
+      color: currentColor !important;
+    }
+
+    .right-sidebar.pw-sidebar {
+      top: max(64px, calc(var(--safe-top) + 60px)) !important;
+      left: max(0px, var(--safe-left)) !important;
+      bottom: max(68px, calc(var(--safe-bottom) + 64px)) !important;
+      z-index: 117 !important;
+      width: min(250px, calc(100vw - 12px)) !important;
+      border-radius: 0 14px 14px 0 !important;
+      border: 0 !important;
+      border-right: 1px solid rgba(196, 181, 253, 0.18) !important;
+      background:
+        radial-gradient(circle at 0% 0%, rgba(78, 20, 48, 0.28), transparent 44%),
+        linear-gradient(180deg, #0b080d 0%, #07070b 46%, #050507 100%) !important;
+      box-shadow: 10px 0 28px rgba(0, 0, 0, 0.46) !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      transform: translateX(calc(-100% - 8px)) !important;
+      overflow: hidden !important;
+      opacity: 1 !important;
+      transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1) !important;
+    }
+
+    .right-sidebar.pw-sidebar.open {
+      transform: translateX(0) !important;
+      pointer-events: auto !important;
+    }
+
+    .pw-sidebar .sidebar-head.pw-sidebar-topbar {
+      height: 45px !important;
+      min-height: 45px !important;
+      padding: 0 7px !important;
+      display: grid !important;
+      grid-template-columns: 34px minmax(0, 1fr) 32px !important;
+      align-items: center !important;
+      gap: 5px !important;
+      border-bottom: 1px solid rgba(196, 181, 253, 0.12) !important;
+      background: #0c090f !important;
+    }
+
+    .pw-sidebar .sidebar-title {
+      min-width: 0 !important;
+      align-items: center !important;
+      text-align: center !important;
+      gap: 1px !important;
+    }
+
+    .pw-sidebar .sidebar-title strong {
+      display: block !important;
+      max-width: 100% !important;
+      overflow: hidden !important;
+      text-overflow: ellipsis !important;
+      white-space: nowrap !important;
+      color: #f7f3ff !important;
+      font-size: 12px !important;
+      font-weight: 850 !important;
+      letter-spacing: 0.01em !important;
+      line-height: 1.12 !important;
+    }
+
+    .pw-sidebar .sidebar-title span {
+      display: block !important;
+      max-width: 100% !important;
+      overflow: hidden !important;
+      text-overflow: ellipsis !important;
+      white-space: nowrap !important;
+      color: rgba(226, 232, 240, 0.46) !important;
+      font-size: 8.5px !important;
+      font-weight: 750 !important;
+      letter-spacing: 0.08em !important;
+      text-transform: uppercase !important;
+    }
+
+    .pw-sidebar #sidebarCloseBtn,
+    .pw-sidebar .pw-sidebar-menu {
+      width: 30px !important;
+      height: 30px !important;
+      min-width: 30px !important;
+      min-height: 30px !important;
+      padding: 0 !important;
+      display: grid !important;
+      place-items: center !important;
+      border-radius: 9px !important;
+      border: 1px solid rgba(196, 181, 253, 0.12) !important;
+      background: rgba(255, 255, 255, 0.045) !important;
+      color: #d8cffd !important;
+      box-shadow: none !important;
+    }
+
+    .pw-sidebar #sidebarCloseBtn:hover,
+    .pw-sidebar .pw-sidebar-menu:hover,
+    .pw-sidebar .pw-sidebar-menu.active {
+      background: rgba(167, 139, 250, 0.13) !important;
+      border-color: rgba(196, 181, 253, 0.28) !important;
+      color: #f3e8ff !important;
+      transform: none !important;
+    }
+
+    .pw-sidebar .sidebar-body {
+      min-height: 0 !important;
+      flex: 1 !important;
+      gap: 0 !important;
+      padding: 0 !important;
+      overflow: hidden !important;
+      background: transparent !important;
+    }
+
+    .pw-sidebar .sidebar-tabs.pw-sidebar-iconbar {
+      height: 42px !important;
+      min-height: 42px !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: flex-start !important;
+      gap: 8px !important;
+      padding: 5px 8px !important;
+      border-radius: 0 !important;
+      border: 0 !important;
+      border-bottom: 1px solid rgba(196, 181, 253, 0.1) !important;
+      background: #09080d !important;
+      box-shadow: none !important;
+      overflow: visible !important;
+    }
+
+    .pw-sidebar .pw-sidebar-icon {
+      position: relative !important;
+      width: 32px !important;
+      height: 32px !important;
+      min-width: 32px !important;
+      min-height: 32px !important;
+      padding: 0 !important;
+      display: grid !important;
+      place-items: center !important;
+      border-radius: 10px !important;
+      border: 1px solid transparent !important;
+      background: transparent !important;
+      color: #c4b5fd !important;
+      box-shadow: none !important;
+      transform: none !important;
+    }
+
+    .pw-sidebar .pw-sidebar-icon:hover,
+    .pw-sidebar .pw-sidebar-icon.active {
+      border-color: rgba(196, 181, 253, 0.22) !important;
+      background: rgba(124, 58, 237, 0.13) !important;
+      color: #f3e8ff !important;
+      box-shadow: 0 0 12px rgba(167, 139, 250, 0.16) !important;
+    }
+
+    .pw-sidebar .pw-sidebar-icon.pw-danger {
+      color: #d8b4fe !important;
+      background: transparent !important;
+      border-color: transparent !important;
+    }
+
+    .pw-sidebar .pw-sidebar-icon.pw-danger:hover {
+      color: #fecaca !important;
+      border-color: rgba(248, 113, 113, 0.22) !important;
+      background: rgba(127, 29, 29, 0.18) !important;
+    }
+
+    .pw-sidebar .pw-sidebar-icon svg {
+      width: 17px !important;
+      height: 17px !important;
+      stroke-width: 2.35 !important;
+    }
+
+    .pw-sidebar .pw-sidebar-icon span {
+      position: absolute !important;
+      left: 50% !important;
+      top: calc(100% + 6px) !important;
+      z-index: 5 !important;
+      width: max-content !important;
+      max-width: 120px !important;
+      padding: 4px 7px !important;
+      border-radius: 7px !important;
+      background: rgba(6, 6, 10, 0.96) !important;
+      border: 1px solid rgba(196, 181, 253, 0.16) !important;
+      color: #eee7ff !important;
+      font-size: 9px !important;
+      font-weight: 800 !important;
+      line-height: 1 !important;
+      letter-spacing: 0.02em !important;
+      opacity: 0 !important;
+      pointer-events: none !important;
+      transform: translate(-50%, -2px) !important;
+      transition: opacity 100ms ease, transform 100ms ease !important;
+    }
+
+    .pw-sidebar .pw-sidebar-icon:hover span,
+    .pw-sidebar .pw-sidebar-icon:focus-visible span {
+      opacity: 1 !important;
+      transform: translate(-50%, 0) !important;
+    }
+
+    .pw-sidebar .sidebar-panel {
+      min-height: 0 !important;
+      padding: 0 !important;
+      overflow: hidden !important;
+    }
+
+    .pw-sidebar #slidesPanel.active {
+      display: flex !important;
+      flex-direction: column !important;
+      min-height: 0 !important;
+      gap: 0 !important;
+      overflow: hidden !important;
+    }
+
+    .pw-sidebar #toolsPanel.active,
+    .pw-sidebar #actionsPanel.active {
+      display: block !important;
+      padding: 8px !important;
+      overflow-y: auto !important;
+      scrollbar-width: thin !important;
+    }
+
+    .pw-sidebar .thumb-tools {
+      display: none !important;
+    }
+
+    .pw-sidebar .thumbs {
+      flex: 1 1 auto !important;
+      min-height: 0 !important;
+      width: 100% !important;
+      padding: 0 6px 7px !important;
+      overflow-y: auto !important;
+      overflow-x: hidden !important;
+      border: 0 !important;
+      border-radius: 0 !important;
+      background: transparent !important;
+      box-shadow: none !important;
+      scrollbar-width: thin !important;
+      scrollbar-color: rgba(196, 181, 253, 0.28) transparent !important;
+    }
+
+    .pw-sidebar .thumbs::-webkit-scrollbar {
+      width: 5px !important;
+    }
+
+    .pw-sidebar .thumbs::-webkit-scrollbar-track {
+      background: transparent !important;
+    }
+
+    .pw-sidebar .thumbs::-webkit-scrollbar-thumb {
+      background: rgba(196, 181, 253, 0.28) !important;
+      border-radius: 999px !important;
+    }
+
+    .pw-sidebar .thumbs.is-collapsed {
+      flex: 1 1 auto !important;
+    }
+
+    .pw-sidebar .thumb-header {
+      position: sticky !important;
+      top: 0 !important;
+      z-index: 3 !important;
+      height: 32px !important;
+      min-height: 32px !important;
+      margin: 0 !important;
+      padding: 0 2px 0 3px !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: space-between !important;
+      gap: 6px !important;
+      border: 0 !important;
+      border-bottom: 1px solid rgba(196, 181, 253, 0.08) !important;
+      border-radius: 0 !important;
+      background: #07070b !important;
+    }
+
+    .pw-thumb-heading {
+      min-width: 0 !important;
+      display: inline-flex !important;
+      align-items: center !important;
+      gap: 6px !important;
+      color: rgba(226, 232, 240, 0.62) !important;
+      font-size: 10px !important;
+      font-weight: 900 !important;
+      letter-spacing: 0.14em !important;
+      text-transform: uppercase !important;
+    }
+
+    .pw-thumb-count {
+      height: 18px !important;
+      min-width: 22px !important;
+      padding: 0 6px !important;
+      border-radius: 999px !important;
+      background: rgba(196, 181, 253, 0.12) !important;
+      color: #c4b5fd !important;
+      font-size: 10px !important;
+      font-weight: 900 !important;
+      letter-spacing: 0 !important;
+    }
+
+    .pw-thumb-toggle {
+      height: 24px !important;
+      min-height: 24px !important;
+      max-width: 68px !important;
+      padding: 0 7px !important;
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      gap: 4px !important;
+      border-radius: 999px !important;
+      border: 1px solid rgba(196, 181, 253, 0.14) !important;
+      background: rgba(255, 255, 255, 0.045) !important;
+      color: #c4b5fd !important;
+      font-size: 9px !important;
+      font-weight: 900 !important;
+      line-height: 1 !important;
+      box-shadow: none !important;
+    }
+
+    .pw-thumb-toggle:hover,
+    .pw-thumb-toggle.is-hidden {
+      background: rgba(124, 58, 237, 0.14) !important;
+      border-color: rgba(196, 181, 253, 0.26) !important;
+      color: #f3e8ff !important;
+      transform: none !important;
+    }
+
+    .pw-thumb-toggle svg {
+      width: 12px !important;
+      height: 12px !important;
+    }
+
+    .pw-sidebar #thumbList {
+      display: grid !important;
+      gap: 8px !important;
+      padding: 8px 0 4px !important;
+      overflow-x: hidden !important;
+    }
+
+    .pw-sidebar #thumbList.hidden {
+      display: none !important;
+    }
+
+    .pw-sidebar .thumb-card.pw-thumb-card {
+      width: 100% !important;
+      min-height: 104px !important;
+      margin: 0 !important;
+      padding: 6px 34px 6px 6px !important;
+      border-radius: 10px !important;
+      border: 1px solid rgba(148, 120, 220, 0.16) !important;
+      background: #101014 !important;
+      box-shadow: none !important;
+      transition: border-color 120ms ease, background-color 120ms ease, transform 120ms ease !important;
+      overflow: hidden !important;
+    }
+
+    .pw-sidebar .thumb-card.pw-thumb-card:hover {
+      border-color: rgba(196, 181, 253, 0.28) !important;
+      background: #13131a !important;
+      transform: none !important;
+    }
+
+    .pw-sidebar .thumb-card.pw-thumb-card.active {
+      border-color: #a78bfa !important;
+      background: #12101a !important;
+      box-shadow: 0 0 0 1px rgba(167, 139, 250, 0.28), 0 0 13px rgba(167, 139, 250, 0.2) !important;
+    }
+
+    .pw-sidebar .thumb-card.pw-thumb-card.dragging {
+      opacity: 0.72 !important;
+      transform: scale(0.985) !important;
+      border-color: rgba(216, 180, 254, 0.72) !important;
+    }
+
+    .pw-thumb-preview {
+      height: 76px !important;
+      width: 100% !important;
+      display: grid !important;
+      place-items: center !important;
+      overflow: hidden !important;
+      border-radius: 8px !important;
+      background: #17171d !important;
+      border: 1px solid rgba(255, 255, 255, 0.055) !important;
+    }
+
+    .pw-sidebar .thumb-card canvas {
+      width: 100% !important;
+      height: 100% !important;
+      object-fit: contain !important;
+      border-radius: 7px !important;
+      background: #17171d !important;
+      image-rendering: auto !important;
+      filter: none !important;
+    }
+
+    .pw-sidebar .thumb-label {
+      margin: 4px 0 0 !important;
+      max-width: calc(100% - 2px) !important;
+      overflow: hidden !important;
+      text-overflow: ellipsis !important;
+      white-space: nowrap !important;
+      color: rgba(226, 232, 240, 0.58) !important;
+      font-size: 9.5px !important;
+      font-weight: 750 !important;
+      text-align: left !important;
+      line-height: 1 !important;
+    }
+
+    .pw-thumb-number {
+      position: absolute !important;
+      right: 6px !important;
+      top: 42px !important;
+      width: 24px !important;
+      min-width: 24px !important;
+      height: 24px !important;
+      padding: 0 !important;
+      border-radius: 8px !important;
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      border: 1px solid rgba(196, 181, 253, 0.15) !important;
+      background: rgba(255, 255, 255, 0.045) !important;
+      color: #f8fafc !important;
+      font-size: 11px !important;
+      font-weight: 950 !important;
+      line-height: 1 !important;
+    }
+
+    .pw-thumb-lock {
+      position: absolute !important;
+      right: 6px !important;
+      top: 6px !important;
+      width: 24px !important;
+      height: 24px !important;
+      display: grid !important;
+      place-items: center !important;
+      border-radius: 8px !important;
+      background: rgba(6, 6, 10, 0.78) !important;
+      border: 1px solid rgba(196, 181, 253, 0.16) !important;
+      color: #c4b5fd !important;
+      box-shadow: none !important;
+    }
+
+    .pw-thumb-lock svg {
+      width: 13px !important;
+      height: 13px !important;
+    }
+
+    .pw-sidebar .thumb-actions.pw-thumb-overlay {
+      left: auto !important;
+      right: 38px !important;
+      bottom: 7px !important;
+      top: auto !important;
+      display: flex !important;
+      justify-content: flex-end !important;
+      gap: 4px !important;
+      opacity: 0 !important;
+      transform: translateY(3px) !important;
+      pointer-events: none !important;
+      transition: opacity 100ms ease, transform 100ms ease !important;
+    }
+
+    .pw-sidebar .thumb-card.active .thumb-actions.pw-thumb-overlay {
+      opacity: 1 !important;
+      transform: translateY(0) !important;
+      pointer-events: auto !important;
+    }
+
+    .pw-sidebar .thumb-actions.pw-thumb-overlay button {
+      width: 22px !important;
+      height: 22px !important;
+      min-width: 22px !important;
+      min-height: 22px !important;
+      padding: 0 !important;
+      border-radius: 7px !important;
+      display: grid !important;
+      place-items: center !important;
+      border: 1px solid rgba(196, 181, 253, 0.16) !important;
+      background: rgba(6, 6, 10, 0.78) !important;
+      color: #efeaff !important;
+      box-shadow: none !important;
+    }
+
+    .pw-sidebar .thumb-actions.pw-thumb-overlay button:hover {
+      background: rgba(91, 33, 182, 0.28) !important;
+      transform: none !important;
+    }
+
+    .pw-sidebar .thumb-actions.pw-thumb-overlay button svg {
+      width: 12px !important;
+      height: 12px !important;
+    }
+
+    .pw-sidebar .thumb-actions.pw-thumb-overlay button.pw-thumb-delete {
+      color: #fca5a5 !important;
+      border-color: rgba(248, 113, 113, 0.18) !important;
+    }
+
+    .pw-sidebar .thumb-card.is-favorite .pw-thumb-favorite {
+      color: #fde68a !important;
+      border-color: rgba(250, 204, 21, 0.32) !important;
+      background: rgba(113, 63, 18, 0.32) !important;
+    }
+
+    .pw-sidebar .creator-credit.sidebar-credit {
+      display: none !important;
+    }
+
+    .topbar .thumb-tools.board-quick-controls {
+      flex: 0 0 auto !important;
+      display: flex !important;
+      align-items: center !important;
+      gap: 6px !important;
+      height: 42px !important;
+      margin: 0 !important;
+      padding: 3px 5px !important;
+      border-radius: 16px !important;
+      border: 1px solid rgba(255, 255, 255, 0.08) !important;
+      background: rgba(255, 255, 255, 0.045) !important;
+      overflow: visible !important;
+      box-shadow: none !important;
+    }
+
+    .topbar .thumb-tools.board-quick-controls .compact-row {
+      display: contents !important;
+    }
+
+    .topbar .thumb-tools.board-quick-controls button,
+    .topbar .thumb-tools.board-quick-controls .control {
+      height: 34px !important;
+      min-height: 34px !important;
+      min-width: 34px !important;
+      padding: 0 9px !important;
+      border-radius: 12px !important;
+      border: 1px solid rgba(255, 255, 255, 0.09) !important;
+      background: rgba(255, 255, 255, 0.07) !important;
+      color: #e5e7eb !important;
+      font-size: 11px !important;
+      font-weight: 800 !important;
+      line-height: 1 !important;
+      gap: 5px !important;
+      box-shadow: none !important;
+    }
+
+    .topbar .thumb-tools.board-quick-controls button:hover,
+    .topbar .thumb-tools.board-quick-controls .control:hover {
+      background: rgba(124, 58, 237, 0.18) !important;
+      border-color: rgba(196, 181, 253, 0.22) !important;
+      transform: none !important;
+    }
+
+    .topbar .thumb-tools.board-quick-controls .top-icon-btn {
+      width: 34px !important;
+      min-width: 34px !important;
+      padding: 0 !important;
+    }
+
+    .topbar .thumb-tools.board-quick-controls .control input {
+      width: 16px !important;
+      height: 16px !important;
+      margin: 0 !important;
+      accent-color: #a78bfa !important;
+    }
+
+    .topbar .thumb-tools.board-quick-controls #perfModeToggleRow {
+      height: 34px !important;
+      min-height: 34px !important;
+      margin: 0 !important;
+      padding: 0 9px !important;
+      border-radius: 12px !important;
+      background: rgba(251, 191, 36, 0.1) !important;
+      border-color: rgba(251, 191, 36, 0.2) !important;
+      gap: 6px !important;
+    }
+
+    .topbar .thumb-tools.board-quick-controls #perfModeToggleRow label {
+      font-size: 10px !important;
+      color: #fbbf24 !important;
+      white-space: nowrap !important;
+    }
+
+    .topbar .thumb-tools.board-quick-controls #perfModeToggleRow .perf-badge {
+      display: none !important;
+    }
+
+    .app.fullscreen-active .right-sidebar.pw-sidebar,
+    body.fullscreen-active .right-sidebar.pw-sidebar {
+      top: max(8px, calc(var(--safe-top) + 8px)) !important;
+      bottom: max(58px, calc(var(--safe-bottom) + 54px)) !important;
+      z-index: 2147482500 !important;
+    }
+
+    body.fullscreen-active #sidebarToggleTop.pw-sidebar-handle,
+    .app.fullscreen-active #sidebarToggleTop.pw-sidebar-handle {
+      top: max(22px, calc(var(--safe-top) + 18px)) !important;
+      left: max(0px, var(--safe-left)) !important;
+      z-index: 2147482501 !important;
+    }
+
+    @media (max-width: 760px), (orientation: portrait) {
+      .right-sidebar.pw-sidebar {
+        width: min(250px, calc(100vw - 10px)) !important;
+        top: max(58px, calc(var(--safe-top) + 54px)) !important;
+        bottom: max(64px, calc(var(--safe-bottom) + 60px)) !important;
+        left: max(0px, var(--safe-left)) !important;
+      }
+
+      .pw-thumb-preview {
+        height: 72px !important;
+      }
+
+      .pw-sidebar .thumb-card.pw-thumb-card {
+        min-height: 100px !important;
+      }
+    }
+
+    body.perf-mode #sidebarToggleTop.pw-sidebar-handle,
+    body.perf-mode .right-sidebar.pw-sidebar,
+    body.perf-mode .pw-sidebar .thumb-card.pw-thumb-card,
+    body.perf-mode .pw-sidebar .thumbs,
+    body.perf-mode .pw-sidebar .sidebar-tabs.pw-sidebar-iconbar,
+    body.perf-mode .topbar .thumb-tools.board-quick-controls {
+      box-shadow: none !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      transition-duration: 0.001ms !important;
+      animation: none !important;
+    }
+
+    body.perf-mode .right-sidebar.pw-sidebar {
+      background: #07070b !important;
+    }
+
+    body.perf-mode .pw-sidebar .thumb-card.pw-thumb-card.active {
+      box-shadow: 0 0 0 1px rgba(167, 139, 250, 0.36) !important;
+    }
+
   </style>
 </head>
 
@@ -3629,7 +5288,8 @@
   </div>
 
   <!-- Sidebar Toggle (moved out of .topbar so it stays visible in fullscreen too) -->
-  <button id="sidebarToggleTop" class="top-icon-btn" title="Teacher tools" aria-label="Teacher tools"><i data-lucide="panel-left-open"></i></button>
+  <button id="sidebarToggleTop" class="top-icon-btn pw-sidebar-handle" title="Open slide navigator" aria-label="Open slide navigator" aria-controls="rightSidebar" aria-expanded="false"><i data-lucide="panel-left-open"></i></button>
+  <span id="topDateTimeLeft" class="top-datetime top-datetime-left" aria-label="Current date"></span>
 
   <!-- Floating Save Status Indicator -->
   <div id="saveStatusContainer" class="save-status-container">
@@ -3689,6 +5349,11 @@
       </svg>
     </div>
     <span id="saveStatusText">INFI-CLOUD direct mode</span>
+  </div>
+
+  <div id="fullscreenDateTime" class="fullscreen-datetime" aria-label="Current time and date">
+    <span id="fullscreenTimeText" class="top-datetime-time"></span>
+    <span id="fullscreenDateText" class="top-datetime-date"></span>
   </div>
 
   <!-- Read-only Preview Mode Banner -->
@@ -3793,10 +5458,15 @@
           </div>
         </button>
 
+
+
         <!-- Spacer to push status to the right -->
         <div class="top-spacer" style="flex:1;"></div>
 
-        <div class="status" id="status">Ready</div>
+        <div class="status top-clock-status" id="status" aria-label="Current time and date">
+          <span id="statusTimeText" class="top-datetime-time"></span>
+          <span id="statusDateText" class="top-datetime-date"></span>
+        </div>
       </div>
 
       <!-- Hidden legacy inputs required for JS logic -->
@@ -3830,69 +5500,68 @@
 
     
 
-    <aside class="right-sidebar" id="rightSidebar" aria-label="Teacher sidebar">
-      <div class="sidebar-head">
+    <aside class="right-sidebar pw-sidebar" id="rightSidebar" aria-label="Teacher sidebar" aria-hidden="true">
+      <div class="sidebar-head pw-sidebar-topbar">
+        <button id="sidebarCloseBtn" class="top-icon-btn" aria-label="Close slide panel" title="Close"><i data-lucide="chevron-left"></i></button>
         <div class="sidebar-title">
-          <strong>Teacher Panel</strong>
-          <span>Slides and classroom tools</span>
+          <strong id="pwSidebarClassTitle">INFI-BOARD</strong>
+          <span>Lecture pages</span>
         </div>
-        <button id="sidebarCloseBtn" class="top-icon-btn" aria-label="Close teacher panel"><i data-lucide="x"></i></button>
       </div>
       <div class="sidebar-body">
-        <div class="sidebar-tabs">
-          <button class="sidebar-tab active" data-sidebar-tab="slides">Slides</button>
-          <button class="sidebar-tab" data-sidebar-tab="tools">Tools</button>
+        <div class="sidebar-tabs pw-sidebar-iconbar" aria-label="Slide navigator actions">
+          <button type="button" class="sidebar-tab pw-sidebar-icon active" data-sidebar-tab="slides" title="Slides" aria-label="Slides"><i data-lucide="list"></i><span>Slides</span></button>
+          <button type="button" class="sidebar-tab pw-sidebar-icon" data-sidebar-tab="actions" title="Actions" aria-label="Actions"><i data-lucide="layout-dashboard"></i><span>Actions</span></button>
+          <button type="button" class="sidebar-tab pw-sidebar-icon" data-sidebar-tab="tools" title="Tools" aria-label="Tools"><i data-lucide="wrench"></i><span>Tools</span></button>
+          <button type="button" id="pwAddSlideBtn" class="pw-sidebar-icon" title="Add slide" aria-label="Add slide"><i data-lucide="plus"></i><span>Add Slide</span></button>
+          <button type="button" id="removeAllSlidesBtn" class="pw-sidebar-icon pw-danger" title="Clear slides" aria-label="Clear slides"><i data-lucide="trash-2"></i><span>Clear</span></button>
+          <button type="button" id="pwHideThumbsTopBtn" class="pw-sidebar-icon" title="Hide thumbnails" aria-label="Hide thumbnails"><i data-lucide="eye-off"></i><span>Hide</span></button>
         </div>
 
         <section class="sidebar-panel active" id="slidesPanel">
-          <div class="thumb-tools">
-            <div class="compact-row">
-              <button id="saveClassBtn" class="success">Save</button>
-              <button id="exportBtn" class="gold">Export PDF</button>
-              <button id="pngBtn">Export PNG</button>
-            </div>
-            <div class="compact-row">
-              <button id="fitScreenBtn">Fit Screen</button>
-              <button id="fitWidthBtn">Fit Width</button>
-              <button id="zoomOutBtn" class="top-icon-btn" title="Zoom out" aria-label="Zoom out"><i data-lucide="minus"></i></button>
-              <button id="zoomInBtn" class="top-icon-btn" title="Zoom in" aria-label="Zoom in"><i data-lucide="plus"></i></button>
-            </div>
-            <div class="compact-row">
-              <button id="importBgBtn">Import Background</button>
-              <input id="backgroundInput" class="hidden" type="file" accept="image/*" />
-              <button id="whiteBoardBtn">White</button>
-              <button id="greenBoardBtn" class="success">Green</button>
-              <button id="blackBoardBtn" class="darkbtn">Black</button>
-              <button id="ruledBoardBtn">Ruled</button>
-            </div>
-            <div class="compact-row">
-              <label class="control">
-                <input type="checkbox" id="stylusOnly" />
-                Stylus Only
-              </label>
-              <label class="control">
-                <input type="checkbox" id="fingerWrite" checked />
-                Finger Write
-              </label>
-            </div>
-          </div>
+
 
           <div class="thumbs" id="thumbnailSection">
             <div class="thumb-header">
-              <span>Pages</span>
-              <span id="thumbCount">0</span>
-              <button type="button" id="removeAllSlidesBtn" class="thumb-header-action" title="Clear all slides" aria-label="Clear all slides">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M3 6h18"></path>
-                  <path d="M8 6V4c0-.6.4-1 1-1h6c.6 0 1 .4 1 1v2"></path>
-                  <path d="M19 6l-1 14c-.1.6-.5 1-1.1 1H7.1c-.6 0-1-.4-1.1-1L5 6"></path>
-                  <path d="M10 11v6"></path>
-                  <path d="M14 11v6"></path>
-                </svg>
-                <span class="thumb-header-action-label">Clear Slides</span>
+              <div class="pw-thumb-heading">
+                <span>PAGES</span>
+                <span id="thumbCount" class="pw-thumb-count">0</span>
+              </div>
+              <button type="button" id="toggleThumbsBtn" class="pw-thumb-toggle" title="Show or hide thumbnails" aria-label="Show or hide thumbnails">
+                <i data-lucide="eye-off"></i>
+                <span>Hide</span>
               </button>
             </div>
             <div id="thumbList"></div>
+          </div>
+        </section>
+
+        <section class="sidebar-panel" id="actionsPanel">
+          <div class="utility-grid">
+            <button class="utility-card" id="saveClassBtn"><i data-lucide="save"></i><span>Save</span></button>
+            <button class="utility-card" id="exportBtn"><i data-lucide="file-text"></i><span>Export PDF</span></button>
+            <button class="utility-card" id="pngBtn"><i data-lucide="image"></i><span>Export PNG</span></button>
+            <button class="utility-card" id="fitScreenBtn"><i data-lucide="maximize"></i><span>Fit Screen</span></button>
+            <button class="utility-card" id="fitWidthBtn"><i data-lucide="expand"></i><span>Fit Width</span></button>
+            <button class="utility-card" id="zoomOutBtn"><i data-lucide="zoom-out"></i><span>Zoom Out</span></button>
+            <button class="utility-card" id="zoomInBtn"><i data-lucide="zoom-in"></i><span>Zoom In</span></button>
+            <button class="utility-card" id="importBgBtn"><i data-lucide="image-plus"></i><span>Import BG</span></button>
+            <input id="backgroundInput" class="hidden" type="file" accept="image/*" />
+            <button class="utility-card" id="whiteBoardBtn"><i data-lucide="square" style="color: #cbd5e1;"></i><span>White Board</span></button>
+            <button class="utility-card" id="greenBoardBtn"><i data-lucide="square" style="color: #22c55e;"></i><span>Green Board</span></button>
+            <button class="utility-card" id="blackBoardBtn"><i data-lucide="square" style="color: #1e293b;"></i><span>Black Board</span></button>
+            <button class="utility-card" id="ruledBoardBtn"><i data-lucide="align-justify"></i><span>Ruled Board</span></button>
+          </div>
+          <div style="padding: 14px; display: flex; flex-direction: column; gap: 12px; margin-top: 8px; border-top: 1px solid rgba(255,255,255,0.05);">
+            <label class="control" style="display: flex; align-items: center; gap: 10px; color: #cbd5e1; font-size: 13px; font-weight: 600; cursor: pointer;">
+              <input type="checkbox" id="stylusOnly" style="width:18px;height:18px;accent-color:#2563eb;cursor:pointer;" />
+              Stylus Only Mode
+            </label>
+            <label class="control" style="display: flex; align-items: center; gap: 10px; color: #cbd5e1; font-size: 13px; font-weight: 600; cursor: pointer;">
+              <input type="checkbox" id="fingerWrite" checked style="width:18px;height:18px;accent-color:#2563eb;cursor:pointer;" />
+              Allow Finger Writing
+            </label>
+
           </div>
         </section>
 
@@ -3914,9 +5583,6 @@
             <button class="utility-card" id="pwaInstallUtilityBtn"><i data-lucide="download"></i><span>Install App</span></button>
           </div>
         </section>
-        <div class="creator-credit sidebar-credit">
-          DESIGNED AND CREATED BY:- SOHAM
-        </div>
       </div>
     </aside>
 
@@ -3930,6 +5596,7 @@
 
       <div class="glass-pill right-pill">
         <button id="penBtn" class="tool-icon-btn active" title="Draw tools" aria-label="Draw tools"><i data-lucide="pen-line"></i></button>
+        <button id="laserBtn" class="tool-icon-btn" title="Laser Pointer" aria-label="Laser Pointer"><i data-lucide="wand-2"></i></button>
         <button id="eraserBtn" class="tool-icon-btn" title="Eraser" aria-label="Eraser"><svg viewBox="0 0 24 24" width="22" height="22" fill="none"><rect x="3" y="6" width="18" height="12" rx="4" fill="white" stroke="#111" stroke-width="1.5"></rect><line x1="8" y1="7" x2="10" y2="17" stroke="#333" stroke-width="1.2"></line><line x1="12" y1="7" x2="14" y2="17" stroke="#333" stroke-width="1.2"></line><line x1="16" y1="7" x2="18" y2="17" stroke="#333" stroke-width="1.2"></line></svg></button>
         <button id="selectBtn" class="tool-icon-btn" title="Select objects" aria-label="Select objects"><i data-lucide="mouse-pointer-2"></i></button>
         <button id="shapesBtn" class="tool-icon-btn" title="Shapes" aria-label="Shapes"><i data-lucide="shapes"></i></button>
@@ -3941,7 +5608,7 @@
       </div>
     </div>
 
-    <button id="exportPdfBtnBottom" class="fullscreen-export-btn" title="Export PDF" aria-label="Export PDF"><i data-lucide="file-down"></i></button>
+
 
     <!-- History Panel -->
     <div id="historyPanel" class="history-panel hidden">
@@ -3951,7 +5618,7 @@
           <div id="historySubTitle" style="font-size: 11px; color: var(--muted); margin-top: 2px;">Slide versions</div>
           <div id="historyLastSaved" class="history-last-saved">Last saved: Not yet</div>
         </div>
-        <button id="historyCloseBtn" title="Close">Ã—</button>
+        <button id="historyCloseBtn" title="Close">&times;</button>
       </div>
 
       <!-- Custom Version Naming Box -->
@@ -3997,6 +5664,12 @@
           </div>
         </div>
       </div>
+    </div>
+
+    <div id="laserPopover" class="tool-popover hidden">
+      <div class="field-row"><span>Color</span><input type="color" id="laserColorPicker" class="swatch-input" value="#ef4444" /></div>
+      <div class="field-row"><span>Size</span><input type="range" id="laserSizeSlider" min="2" max="60" value="20" /></div>
+      <div class="field-row"><span>Time (ms)</span><input type="range" id="laserTimeSlider" min="200" max="4000" value="800" /></div>
     </div>
 
     <div id="eraserPopover" class="tool-popover hidden">
@@ -4548,7 +6221,84 @@ const ClassroomOnboarding = (() => {
     pdfjsLib.GlobalWorkerOptions.workerSrc =
       "https://unpkg.com/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
 
+    // =============================================
+    // TEACHMINT PERFORMANCE MODE ENGINE
+    // =============================================
+
+    const PERF_MODE_STORAGE_KEY = "infiboard_perf_mode_v1";
+
+    /**
+     * Detect if we are on a low-end / smart-board device.
+     * Heuristics: Android WebView, large touch screen, low RAM/cores,
+     * or any Teachmint-style interactive panel UA.
+     */
+    function detectLowEndDevice() {
+      const ua = (navigator.userAgent || "").toLowerCase();
+      const isAndroid = ua.includes("android");
+      const isWebView = ua.includes("wv") || ua.includes("webview");
+      const isSmartBoard = ua.includes("teachmint") || ua.includes("smartboard") ||
+        ua.includes("interactive") || ua.includes("eboard");
+      const hasLowCores = (navigator.hardwareConcurrency || 4) <= 4;
+      const hasLowRAM = (navigator.deviceMemory || 4) <= 4;
+      const hasBigScreen = (window.screen.width >= 1280 && window.screen.height >= 720 &&
+        ("ontouchstart" in window || navigator.maxTouchPoints > 0));
+      return isSmartBoard || (isAndroid && (isWebView || (hasLowCores && hasLowRAM && hasBigScreen)));
+    }
+
+    /**
+     * Apply or remove performance mode. Updates body class, toggle checkbox,
+     * and persists the preference.
+     */
+    function setPerfMode(active, persist = true) {
+      document.body.classList.toggle("perf-mode", !!active);
+      document.body.classList.toggle("performance-mode", !!active);
+      const perfAppEl = document.querySelector(".app");
+      if (perfAppEl) {
+        perfAppEl.classList.toggle("perf-mode", !!active);
+        perfAppEl.classList.toggle("performance-mode", !!active);
+      }
+      const toggle = document.getElementById("perfModeToggle");
+      if (toggle) toggle.checked = !!active;
+      if (persist) {
+        try { localStorage.setItem(PERF_MODE_STORAGE_KEY, active ? "1" : "0"); } catch(e) {}
+      }
+      document.dispatchEvent(new CustomEvent("infiboard:perfmodechange", { detail: { active: !!active } }));
+    }
+
+    function isPerfMode() {
+      return document.body.classList.contains("perf-mode") || document.body.classList.contains("performance-mode");
+    }
+
+    /**
+     * Initialize perf mode on startup:
+     * 1. If user has a saved preference, use it.
+     * 2. Otherwise auto-enable on low-end devices.
+     */
+    function initPerfMode() {
+      // Force performance mode to always be enabled
+      setPerfMode(true, true);
+
+      // Wire up the toggle in settings panel
+      const toggle = document.getElementById("perfModeToggle");
+      if (toggle) {
+        toggle.addEventListener("change", () => {
+          setPerfMode(toggle.checked);
+          setStatus(toggle.checked ? "âš¡ Performance Mode ON" : "Performance Mode OFF");
+        });
+      }
+    }
+
+    // Cap DPR for PDF rendering based on perf mode
+    function getEffectiveDPR() {
+      if (isPerfMode()) return 1;
+      return Math.min(window.devicePixelRatio || 1, 2);
+    }
+
+    // Run init immediately
+    initPerfMode();
+
     const jsPDF = window.jspdf?.jsPDF;
+
 
     const INFI_CLOUD_BOT_TOKEN = "8973519144:AAGKTXndghKvJfFVyshzySZkhuRb8Kmv5Q4";
     const INFI_CLOUD_CHANNEL_ID = "-1003937448860";
@@ -4566,6 +6316,12 @@ const ClassroomOnboarding = (() => {
     const drawCanvas = document.getElementById("drawCanvas");
     const pageInfo = document.getElementById("pageInfo");
     const statusEl = document.getElementById("status");
+    const topDateTimeLeft = document.getElementById("topDateTimeLeft");
+    const statusTimeText = document.getElementById("statusTimeText");
+    const statusDateText = document.getElementById("statusDateText");
+    const fullscreenDateTime = document.getElementById("fullscreenDateTime");
+    const fullscreenTimeText = document.getElementById("fullscreenTimeText");
+    const fullscreenDateText = document.getElementById("fullscreenDateText");
     const thumbList = document.getElementById("thumbList");
     const thumbCount = document.getElementById("thumbCount");
     const classNameInput = document.getElementById("className");
@@ -4579,6 +6335,37 @@ const ClassroomOnboarding = (() => {
 
     const pdfCtx = pdfCanvas.getContext("2d");
     const drawCtx = drawCanvas.getContext("2d");
+
+    function updateTopDateTime() {
+      const now = new Date();
+      const timeText = now.toLocaleTimeString("en-IN", {
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true
+      }).replace(/\s+/g, " ").toUpperCase();
+      const shortDateText = now.toLocaleDateString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric"
+      });
+      const fullDateText = now.toLocaleDateString("en-IN", {
+        weekday: "short",
+        day: "2-digit",
+        month: "short",
+        year: "numeric"
+      });
+
+      if (topDateTimeLeft) topDateTimeLeft.textContent = shortDateText;
+      if (statusTimeText) statusTimeText.textContent = timeText;
+      if (statusDateText) statusDateText.textContent = fullDateText;
+      if (statusEl) statusEl.title = `${timeText} | ${fullDateText}`;
+      if (fullscreenTimeText) fullscreenTimeText.textContent = timeText;
+      if (fullscreenDateText) fullscreenDateText.textContent = fullDateText;
+      if (fullscreenDateTime) fullscreenDateTime.title = `${timeText} | ${fullDateText}`;
+    }
+
+    updateTopDateTime();
+    setInterval(updateTopDateTime, 1000);
 
     let pdfDoc = null;
     let pdfBuffer = null;
@@ -4596,6 +6383,11 @@ const ClassroomOnboarding = (() => {
     let currentBrush = "round";
     let activeShapeType = "line";
     let activeLineStyle = "straight";
+    let laserColor = "#ef4444";
+    let laserSize = 20;
+    let laserTime = 800; // in ms
+    let laserTrail = [];
+    let laserTrailRafId = null;
     let lastBoardBackground = "default";
     let zoom = 1;
     let fitMode = "screen";
@@ -4651,7 +6443,7 @@ const ClassroomOnboarding = (() => {
     const textSettings = { color: "#111827", size: 30, bold: false, italic: false, text: "Text" };
 
     function setStatus(text) {
-      statusEl.textContent = text;
+      if (statusEl) statusEl.dataset.statusMessage = text || "";
     }
 
     function appConfirm(message, title = "INFI-BOARD", okText = "OK", okClass = "success") {
@@ -4773,13 +6565,27 @@ const ClassroomOnboarding = (() => {
     }
 
     function closePopovers(exceptId = "") {
-      ["drawPopover", "shapePopover", "linePopover", "eraserPopover"].forEach(id => {
+      ["drawPopover", "shapePopover", "linePopover", "eraserPopover", "laserPopover"].forEach(id => {
         const popover = document.getElementById(id);
         if (popover && id !== exceptId) popover.classList.add("hidden");
       });
     }
 
-    
+    function setSidebarOpen(open) {
+      rightSidebar.classList.toggle("open", open);
+      rightSidebar.setAttribute("aria-hidden", String(!open));
+      rightSidebar.inert = !open;
+      const sidebarToggle = document.getElementById("sidebarToggleTop");
+      if (sidebarToggle) {
+        sidebarToggle.setAttribute("aria-expanded", String(open));
+        sidebarToggle.setAttribute("aria-label", open ? "Slide navigator open" : "Open slide navigator");
+        sidebarToggle.title = open ? "Slide navigator open" : "Open slide navigator";
+      }
+      if (open) scheduleVisibleThumbnailRender(60);
+    }
+
+    setSidebarOpen(false);
+
 
     function syncDrawControls() {
       const settings = drawToolSettings[activeDrawTool];
@@ -4814,6 +6620,7 @@ const ClassroomOnboarding = (() => {
       if (currentTool === "select") document.getElementById("selectBtn")?.classList.add("active");
       if (currentTool === "shape" || currentTool === "compass") document.getElementById("shapesBtn")?.classList.add("active");
       if (currentTool === "line") document.getElementById("lineBtn")?.classList.add("active");
+      if (currentTool === "laser") document.getElementById("laserBtn")?.classList.add("active");
     }
 
     /**
@@ -4851,7 +6658,7 @@ const ClassroomOnboarding = (() => {
     }
 
     /**
-     * Central tool-setter — always use this instead of setting currentTool directly.
+     * Central tool-setter â€” always use this instead of setting currentTool directly.
      * Handles all cleanup, cursor update, and UI state.
      */
     function setTool(toolName) {
@@ -4900,7 +6707,7 @@ const ClassroomOnboarding = (() => {
         const parsed = raw ? JSON.parse(raw) : [];
         return Array.isArray(parsed) ? parsed : [];
       } catch (err) {
-        // Storage blocked (e.g. privacy mode) or corrupted data — start fresh
+        // Storage blocked (e.g. privacy mode) or corrupted data â€” start fresh
         // instead of crashing the app.
         return [];
       }
@@ -5145,7 +6952,7 @@ const ClassroomOnboarding = (() => {
      * Push the current classroom list to InfiCloud (pinned message so it can
      * be read back later via getChat, even from a different device/browser).
      * Fire-and-forget: never throws, never blocks the UI. localStorage
-     * already holds the fast/offline copy — this just keeps InfiCloud in
+     * already holds the fast/offline copy â€” this just keeps InfiCloud in
      * sync in the background.
      */
     async function pushClassroomListToInfiCloud() {
@@ -5161,7 +6968,7 @@ const ClassroomOnboarding = (() => {
             setCachedClassroomsUpdatedAt(updatedAt);
             return;
           } catch (editError) {
-            // Cached message may have been deleted — fall through and send fresh.
+            // Cached message may have been deleted â€” fall through and send fresh.
           }
         }
 
@@ -5174,7 +6981,7 @@ const ClassroomOnboarding = (() => {
           } catch (pinError) {
             // Bot may not be admin / lack "Pin messages" right. The message
             // is still saved and editable next time via the cached id, but
-            // cross-device restore needs it pinned — warn the user once.
+            // cross-device restore needs it pinned â€” warn the user once.
             if (!classroomInfiCloudSyncWarned) {
               classroomInfiCloudSyncWarned = true;
               console.warn("INFI-BOARD: could not pin classroom list message. Give the bot 'Pin Messages' admin permission in the INFI-CLOUD channel for cross-device classroom sync.", pinError);
@@ -5218,7 +7025,7 @@ const ClassroomOnboarding = (() => {
         const localUpdatedAt = getCachedClassroomsUpdatedAt();
 
         // Only overwrite local data if InfiCloud's copy is newer (or we have
-        // nothing locally yet) — protects against clobbering fresh local
+        // nothing locally yet) â€” protects against clobbering fresh local
         // edits made while offline.
         if (remoteUpdatedAt > localUpdatedAt || remoteState.classrooms.length === 0) {
           remoteState.classrooms = data.classrooms;
@@ -5496,12 +7303,22 @@ const ClassroomOnboarding = (() => {
 
       try {
         const snapshot = cloneForStorage(session);
+        snapshot.annotationHistory = {};
+        snapshot.redoHistory = {};
+        if (isPerfMode() && !force) {
+          const pageId = snapshot.pageItems?.[snapshot.currentIndex || 0]?.id;
+          snapshot.annotations = pageId && snapshot.annotations?.[pageId] ? { [pageId]: snapshot.annotations[pageId] } : {};
+        }
         localStorage.setItem(LOCAL_EMERGENCY_SESSION_KEY, JSON.stringify(snapshot));
       } catch {
         try {
           const compact = cloneForStorage(session);
           compact.annotationHistory = {};
           compact.redoHistory = {};
+          if (isPerfMode()) {
+            const pageId = compact.pageItems?.[compact.currentIndex || 0]?.id;
+            compact.annotations = pageId && compact.annotations?.[pageId] ? { [pageId]: compact.annotations[pageId] } : {};
+          }
           localStorage.setItem(LOCAL_EMERGENCY_SESSION_KEY, JSON.stringify(compact));
         } catch {
           // IndexedDB remains the primary store for very large boards.
@@ -5551,7 +7368,7 @@ const ClassroomOnboarding = (() => {
 
     function queueLocalSessionSave(session, options = {}) {
       if (!session || !session.id) return Promise.resolve(null);
-      const snapshot = cloneForStorage(session);
+      const snapshot = options.trustSnapshot ? session : cloneForStorage(session);
       pendingLocalSessions.set(snapshot.id, snapshot);
       rememberLastLocalSession(snapshot);
       writeEmergencySessionSnapshot(snapshot, !!options.forceEmergency);
@@ -5588,10 +7405,8 @@ const ClassroomOnboarding = (() => {
       if (!sessions.length && !historyDocs.length) return;
 
       try {
-        await Promise.all([
-          ...sessions.map(session => persistLocalSessionDoc(session)),
-          ...historyDocs.map(doc => persistLocalHistoryDoc(doc))
-        ]);
+        for (const session of sessions) await persistLocalSessionDoc(session);
+        for (const doc of historyDocs) await persistLocalHistoryDoc(doc);
         lastSaveTimestamp = Date.now();
         if (typeof updateSaveStatus === "function" && shouldShowLocalSaveStatus()) {
           updateSaveStatus("local_saved");
@@ -5778,11 +7593,12 @@ const ClassroomOnboarding = (() => {
     function scheduleLocalBoardAutosave(actionLabel = "Auto saved") {
       if (!pageItems.length && !sessionId) return;
       clearTimeout(localSessionAutosaveTimer);
+      const delay = isPerfMode() ? 2500 : 1500;
       localSessionAutosaveTimer = setTimeout(() => {
         localSessionAutosaveTimer = null;
         saveClassSession({ silent: true, skipInfiCloudSave: true, localOnly: true, action: actionLabel })
           .catch(error => console.warn("INFI-BOARD: local board autosave failed", error));
-      }, 350);
+      }, delay);
     }
 
     function saveSessionBeforeUnload() {
@@ -5811,7 +7627,7 @@ const ClassroomOnboarding = (() => {
 
     function buildInfiCloudPages() {
       return pageItems.map(page => {
-        const copy = JSON.parse(JSON.stringify(page));
+        const copy = cloneForStorage(page);
         return copy;
       });
     }
@@ -5820,14 +7636,20 @@ const ClassroomOnboarding = (() => {
       const flat = [];
       for (const [pageId, strokes] of Object.entries(annotations)) {
         for (const stroke of strokes || []) {
-          flat.push(Object.assign({ pageId }, JSON.parse(JSON.stringify(stroke))));
+          flat.push(Object.assign({ pageId }, cloneForStorage(stroke)));
         }
       }
       return flat;
     }
 
     function collectInfiCloudHistory() {
-      return Array.from(remoteState.history.values()).map(doc => JSON.parse(JSON.stringify(doc)));
+      const docs = Array.from(remoteState.history.values());
+      if (!isPerfMode()) return docs.map(doc => cloneForStorage(doc));
+      return docs.slice(-80).map(doc => {
+        const copy = cloneForStorage(doc);
+        if (Array.isArray(copy.versions)) copy.versions = copy.versions.slice(0, 8);
+        return copy;
+      });
     }
 
     function buildAnnotationsInfiCloudPayload(action = "Auto saved") {
@@ -5865,10 +7687,11 @@ const ClassroomOnboarding = (() => {
       latestInfiCloudAction = action || "Auto saved";
       updateSaveStatus("annotations_saving");
       clearTimeout(infiCloudAnnotationSaveTimer);
+      const delay = isPerfMode() ? 3000 : 1500;
       infiCloudAnnotationSaveTimer = setTimeout(() => {
         infiCloudAnnotationSaveTimer = null;
         saveAnnotationsToInfiCloudNow(latestInfiCloudAction);
-      }, 1500);
+      }, delay);
     }
 
     async function uploadPdfToInfiCloud(file) {
@@ -5912,6 +7735,7 @@ const ClassroomOnboarding = (() => {
     async function loadPdfFromInfiCloudFileId(fileId) {
       if (!fileId) return false;
       updateSaveStatus("pdf_uploading");
+      clearPdfRenderMemory();
       const fileInfo = await infiCloudGetFile(fileId);
       if (!fileInfo?.file_path) throw new Error("INFI-CLOUD file path missing");
       const fileUrl = "https://api.telegram.org/file/bot" + INFI_CLOUD_BOT_TOKEN + "/" + fileInfo.file_path;
@@ -5921,6 +7745,7 @@ const ClassroomOnboarding = (() => {
       pdfBuffer = arrayBuffer.slice(0);
       pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer.slice(0) }).promise;
       markCurrentPdfForLocalSave(currentPdfName || "INFI-CLOUD PDF");
+      clearThumbnailCaches();
       if (!pageItems.length) {
         pageItems = [];
         for (let i = 1; i <= pdfDoc.numPages; i++) {
@@ -6150,13 +7975,14 @@ const ClassroomOnboarding = (() => {
       }
       if (!sessionId) sessionId = createId("session");
       await ensureCurrentPdfSavedLocally();
+      if (!pdfLocalDirty) pdfBuffer = null;
 
       const session = buildCurrentSessionSnapshot();
       if (!session) return null;
 
       ClassroomOnboarding.updateLastOpened();
       remoteState.sessions.set(session.id, session);
-      await queueLocalSessionSave(session, { flush: !!options.flushLocal, forceEmergency: !!options.flushLocal });
+      await queueLocalSessionSave(session, { flush: !!options.flushLocal, forceEmergency: !!options.flushLocal, trustSnapshot: true });
       await refreshSavedClassList();
       if (!silent) setStatus("Saved locally");
       if (!options.skipLocalStatus && typeof updateSaveStatus === "function" && shouldShowLocalSaveStatus()) {
@@ -6178,6 +8004,8 @@ const ClassroomOnboarding = (() => {
       }
 
       setStatus("Loading in-memory class...");
+      clearPdfRenderMemory();
+      clearThumbnailCaches();
       sessionId = session.id || session.sessionId;
       classNameInput.value = session.className || "";
       currentPdfName = session.pdfName || "";
@@ -6225,6 +8053,8 @@ const ClassroomOnboarding = (() => {
     }
 
     function clearWorkspaceForClassroom(classroomName = "") {
+      clearPdfRenderMemory();
+      clearThumbnailCaches();
       sessionId = "";
       currentPdfName = "";
       currentPdfInfiCloudMessageId = "";
@@ -6290,8 +8120,8 @@ const ClassroomOnboarding = (() => {
     let classSplashPromise = null;
     let classSplashFadeTimer = null;
     let classSplashDoneTimer = null;
-    const CLASS_SPLASH_TOTAL_MS = 4000;
-    const CLASS_SPLASH_FADE_MS = 420;
+    const CLASS_SPLASH_TOTAL_MS = 700;
+    const CLASS_SPLASH_FADE_MS = 120;
 
     function showClassOpenSplash() {
       const splash = document.getElementById("classOpenSplash");
@@ -6355,6 +8185,8 @@ const ClassroomOnboarding = (() => {
       const file = event.target.files[0];
       if (!file) return;
 
+      clearPdfRenderMemory();
+      clearThumbnailCaches();
       currentPdfName = file.name;
       sessionId = createId("session");
       classNameInput.value = classNameInput.value.trim() || file.name.replace(/\.pdf$/i, "");
@@ -6384,6 +8216,7 @@ const ClassroomOnboarding = (() => {
       await renderCurrentPage();
       renderThumbnails();
       await ensureCurrentPdfSavedLocally();
+      if (!pdfLocalDirty) pdfBuffer = null;
       try {
         await uploadPdfToInfiCloud(file);
       } catch (error) {
@@ -6393,8 +8226,9 @@ const ClassroomOnboarding = (() => {
       }
       await saveClassSession({ silent: true, flushLocal: true });
       if (typeof saveSlideVersion === "function") {
-        for (const item of pageItems) {
-          await saveSlideVersion("PDF opened: " + file.name, item.id, { silent: true, updatePanel: false });
+        const openedPages = isPerfMode() ? [currentItem()].filter(Boolean) : pageItems;
+        for (const item of openedPages) {
+          await saveSlideVersion("PDF opened: " + file.name, item.id, { silent: true, updatePanel: false, force: true });
         }
         await flushLocalPersistenceNow();
       }
@@ -6412,11 +8246,13 @@ const ClassroomOnboarding = (() => {
         return;
       }
 
+      let rendered = true;
       if (item.type === "pdf") {
-        await renderPdfPage(item);
+        rendered = await renderPdfPage(item);
       } else {
         renderBlankPage(item);
       }
+      if (rendered === false) return;
 
       syncSelectionWithPage();
       drawAnnotations();
@@ -6424,15 +8260,98 @@ const ClassroomOnboarding = (() => {
       highlightActiveThumb();
     }
 
+    // Reusable offscreen canvas for PDF rendering (avoids GC churn)
+    let _pdfOffscreenCanvas = null;
+    let _pdfOffscreenCtx = null;
+    let _activePdfRenderTask = null; // track running pdf.js render task
+    const _pdfPageRenderCache = new Map();
+
+    function _pdfCacheLimit() {
+      return isPerfMode() ? 3 : 5;
+    }
+
+    function _releaseCanvasMemory(canvas) {
+      if (!canvas) return;
+      try {
+        canvas.width = 0;
+        canvas.height = 0;
+      } catch {}
+    }
+
+    function _pdfPageCacheKey(item, viewport, dpr) {
+      return [
+        item.pdfPage,
+        Math.round(viewport.width),
+        Math.round(viewport.height),
+        Number(dpr).toFixed(2)
+      ].join("|");
+    }
+
+    function _touchPdfCache(key) {
+      const cached = _pdfPageRenderCache.get(key);
+      if (!cached) return null;
+      _pdfPageRenderCache.delete(key);
+      cached.lastUsed = Date.now();
+      _pdfPageRenderCache.set(key, cached);
+      return cached;
+    }
+
+    function _storePdfPageCache(key, sourceCanvas) {
+      if (!sourceCanvas || !sourceCanvas.width || !sourceCanvas.height) return;
+      const canvas = document.createElement("canvas");
+      canvas.width = sourceCanvas.width;
+      canvas.height = sourceCanvas.height;
+      canvas.getContext("2d").drawImage(sourceCanvas, 0, 0);
+      if (_pdfPageRenderCache.has(key)) {
+        const previous = _pdfPageRenderCache.get(key);
+        _releaseCanvasMemory(previous?.canvas);
+        _pdfPageRenderCache.delete(key);
+      }
+      _pdfPageRenderCache.set(key, { canvas, lastUsed: Date.now() });
+      while (_pdfPageRenderCache.size > _pdfCacheLimit()) {
+        const oldestKey = _pdfPageRenderCache.keys().next().value;
+        const oldest = _pdfPageRenderCache.get(oldestKey);
+        _releaseCanvasMemory(oldest?.canvas);
+        _pdfPageRenderCache.delete(oldestKey);
+      }
+    }
+
+    function clearPdfPageRenderCache() {
+      for (const cached of _pdfPageRenderCache.values()) {
+        _releaseCanvasMemory(cached?.canvas);
+      }
+      _pdfPageRenderCache.clear();
+    }
+
+    function clearPdfRenderMemory() {
+      if (_activePdfRenderTask) {
+        try { _activePdfRenderTask.cancel(); } catch(e) {}
+        _activePdfRenderTask = null;
+      }
+      clearPdfPageRenderCache();
+      _releaseCanvasMemory(_pdfOffscreenCanvas);
+      _pdfOffscreenCanvas = null;
+      _pdfOffscreenCtx = null;
+      pdfRenderToken++;
+    }
+
     async function renderPdfPage(item) {
       if (!pdfDoc) {
         renderMissingPdfPage(item);
-        return;
+        return true;
+      }
+
+      // Cancel any in-progress render task to avoid stacking work on slow hardware
+      if (_activePdfRenderTask) {
+        try { _activePdfRenderTask.cancel(); } catch(e) {}
+        _activePdfRenderTask = null;
       }
 
       const token = ++pdfRenderToken;
       setStatus("Rendering PDF page...");
       const page = await pdfDoc.getPage(item.pdfPage);
+      if (token !== pdfRenderToken || currentItem()?.id !== item.id) return false; // page changed while loading
+
       const baseViewport = page.getViewport({ scale: 1 });
 
       const isFS = appEl?.classList.contains("fullscreen-active");
@@ -6455,22 +8374,62 @@ const ClassroomOnboarding = (() => {
 
       const finalScale = Math.max(0.2, Math.min(5, baseScale * zoom));
       const viewport = page.getViewport({ scale: finalScale });
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const tempCanvas = document.createElement("canvas");
-      tempCanvas.width = Math.floor(viewport.width * dpr);
-      tempCanvas.height = Math.floor(viewport.height * dpr);
-      const tempCtx = tempCanvas.getContext("2d");
-      tempCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      await page.render({ canvasContext: tempCtx, viewport }).promise;
-      if (token !== pdfRenderToken) return;
+      // Use perf-aware DPR: cap to 1 in performance mode to halve pixel work
+      const dpr = getEffectiveDPR();
+      const canvasW = Math.floor(viewport.width * dpr);
+      const canvasH = Math.floor(viewport.height * dpr);
+      const cacheKey = _pdfPageCacheKey(item, viewport, dpr);
+      const cached = _touchPdfCache(cacheKey);
+      if (cached?.canvas) {
+        resizeStage(viewport.width, viewport.height);
+        pdfCtx.clearRect(0, 0, pdfCanvas.width, pdfCanvas.height);
+        pdfCtx.drawImage(cached.canvas, 0, 0, viewport.width, viewport.height);
+        setStatus("Ready");
+        return true;
+      }
+
+      // Reuse offscreen canvas to avoid repeated allocation/GC
+      if (!_pdfOffscreenCanvas) {
+        _pdfOffscreenCanvas = document.createElement("canvas");
+        _pdfOffscreenCtx = _pdfOffscreenCanvas.getContext("2d");
+      }
+      if (_pdfOffscreenCanvas.width !== canvasW || _pdfOffscreenCanvas.height !== canvasH) {
+        _pdfOffscreenCanvas.width = canvasW;
+        _pdfOffscreenCanvas.height = canvasH;
+      }
+      _pdfOffscreenCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      // Suppress canvas shadow in performance mode (saves GPU work)
+      if (isPerfMode()) {
+        _pdfOffscreenCtx.shadowBlur = 0;
+        _pdfOffscreenCtx.shadowColor = "transparent";
+      }
+
+      const renderTask = page.render({ canvasContext: _pdfOffscreenCtx, viewport });
+      _activePdfRenderTask = renderTask;
+
+      try {
+        await renderTask.promise;
+      } catch(e) {
+        if (e && e.name === "RenderingCancelledException") return false; // cancelled, skip
+        throw e;
+      } finally {
+        if (_activePdfRenderTask === renderTask) _activePdfRenderTask = null;
+      }
+
+      if (token !== pdfRenderToken || currentItem()?.id !== item.id) return false;
+
+      _storePdfPageCache(cacheKey, _pdfOffscreenCanvas);
 
       resizeStage(viewport.width, viewport.height);
-      pdfCtx.clearRect(0, 0, pdfCanvas.clientWidth, pdfCanvas.clientHeight);
-      pdfCtx.drawImage(tempCanvas, 0, 0, viewport.width, viewport.height);
+      pdfCtx.clearRect(0, 0, pdfCanvas.width, pdfCanvas.height);
+      pdfCtx.drawImage(_pdfOffscreenCanvas, 0, 0, viewport.width, viewport.height);
 
       setStatus("Ready");
+      return true;
     }
+
 
     function renderMissingPdfPage(item) {
       const isFS = appEl?.classList.contains("fullscreen-active");
@@ -6660,7 +8619,7 @@ const ClassroomOnboarding = (() => {
     }
 
     function resizeStage(cssWidth, cssHeight) {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = getEffectiveDPR();
       const w = Math.floor(cssWidth);
       const h = Math.floor(cssHeight);
 
@@ -6696,7 +8655,31 @@ const ClassroomOnboarding = (() => {
       if (pageBadge) pageBadge.textContent = String(currentIndex + 1);
     }
 
+    // RAF-based draw throttling: avoid redundant redraws within the same animation frame
+    let _drawAnnotationsRafId = null;
+    let _drawAnnotationsPendingExtra = null;
+    let _drawAnnotationsPendingLaser = null;
+
     function drawAnnotations(extraStroke = null, laserPoint = null) {
+      const shouldBatch = isDrawing || activeEraserPointers.size > 0 || selectionTransform || selectionPath || isPerfMode();
+      if (shouldBatch) {
+        _drawAnnotationsPendingExtra = extraStroke;
+        _drawAnnotationsPendingLaser = laserPoint;
+        if (!_drawAnnotationsRafId) {
+          _drawAnnotationsRafId = requestAnimationFrame(() => {
+            _drawAnnotationsRafId = null;
+            _drawAnnotationsImmediate(_drawAnnotationsPendingExtra, _drawAnnotationsPendingLaser);
+            _drawAnnotationsPendingExtra = null;
+            _drawAnnotationsPendingLaser = null;
+          });
+        }
+        return;
+      }
+
+      _drawAnnotationsImmediate(extraStroke, laserPoint);
+    }
+
+    function _drawAnnotationsImmediate(extraStroke, laserPoint) {
       const rectW = drawCanvas.clientWidth;
       const rectH = drawCanvas.clientHeight;
 
@@ -6704,12 +8687,18 @@ const ClassroomOnboarding = (() => {
 
       const strokes = pageStrokes();
 
+      // Suppress expensive shadows in performance mode
+      if (isPerfMode()) {
+        drawCtx.shadowBlur = 0;
+        drawCtx.shadowColor = "transparent";
+      }
+
       for (const stroke of strokes) drawStroke(drawCtx, stroke, rectW, rectH);
       if (extraStroke) drawStroke(drawCtx, extraStroke, rectW, rectH);
       drawSelectionOverlay(drawCtx, rectW, rectH);
       drawSelectionPath(drawCtx, rectW, rectH);
       drawEraserPreview(drawCtx, rectW, rectH);
-      if (laserPoint) drawLaser(laserPoint, rectW, rectH);
+      if (laserPoint || laserTrail.length > 0) drawLaser(rectW, rectH);
     }
 
     function drawStroke(ctx, stroke, w, h) {
@@ -6868,13 +8857,6 @@ const ClassroomOnboarding = (() => {
     }
 
     function deepClone(value) {
-      if (typeof structuredClone === "function") {
-        try {
-          return structuredClone(value);
-        } catch {
-          // Fall back to JSON below for values structuredClone can't handle.
-        }
-      }
       return JSON.parse(JSON.stringify(value));
     }
 
@@ -7244,6 +9226,15 @@ const ClassroomOnboarding = (() => {
       return "";
     }
 
+    function selectionMoveTargetAt(point) {
+      if (!selectedObjectIds.length) return false;
+      const bounds = getSelectionBounds();
+      if (!bounds) return false;
+      const px = point.x * drawCanvas.clientWidth;
+      const py = point.y * drawCanvas.clientHeight;
+      return pointInPixelRect({ x: px, y: py }, inflatePixelRect(bounds, 10));
+    }
+
     function applyObjectTransform(ctx, stroke, w, h) {
       const rotation = Number(stroke.rotation) || 0;
       const flipX = stroke.flipX ? -1 : 1;
@@ -7473,24 +9464,58 @@ const ClassroomOnboarding = (() => {
       }
     }
 
-    function drawLaser(point, w, h) {
-      const x = point.x * w;
-      const y = point.y * h;
+    function stepLaserAnimation() {
+      if (laserTrail.length > 0) {
+        const now = Date.now();
+        laserTrail = laserTrail.filter(pt => now - pt.time < laserTime);
+        drawAnnotations();
+        if (laserTrail.length > 0) {
+          laserTrailRafId = requestAnimationFrame(stepLaserAnimation);
+        } else {
+          laserTrailRafId = null;
+        }
+      } else {
+        laserTrailRafId = null;
+      }
+    }
 
+    function drawLaser(w, h) {
+      if (!laserTrail.length) return;
+      const now = Date.now();
       drawCtx.save();
-
-      drawCtx.beginPath();
-      drawCtx.arc(x, y, 19, 0, Math.PI * 2);
-      drawCtx.fillStyle = "rgba(255, 0, 0, 0.16)";
-      drawCtx.fill();
-
-      drawCtx.beginPath();
-      drawCtx.arc(x, y, 7, 0, Math.PI * 2);
-      drawCtx.fillStyle = "rgba(255, 0, 0, 0.98)";
-      drawCtx.shadowColor = "red";
-      drawCtx.shadowBlur = 18;
-      drawCtx.fill();
-
+      drawCtx.lineCap = "round";
+      drawCtx.lineJoin = "round";
+      for (let i = 0; i < laserTrail.length - 1; i++) {
+        const p1 = laserTrail[i];
+        const p2 = laserTrail[i+1];
+        const age = now - p1.time;
+        if (age > laserTime) continue;
+        const opacity = Math.max(0, 1 - (age / laserTime));
+        drawCtx.beginPath();
+        drawCtx.moveTo(p1.x * w, p1.y * h);
+        drawCtx.lineTo(p2.x * w, p2.y * h);
+        drawCtx.lineWidth = laserSize * opacity;
+        drawCtx.strokeStyle = laserColor;
+        drawCtx.globalAlpha = opacity;
+        drawCtx.stroke();
+      }
+      const last = laserTrail[laserTrail.length - 1];
+      if (last) {
+        const x = last.x * w;
+        const y = last.y * h;
+        drawCtx.globalAlpha = 1;
+        drawCtx.shadowColor = laserColor;
+        drawCtx.shadowBlur = 18;
+        drawCtx.beginPath();
+        drawCtx.arc(x, y, laserSize / 2 + 2, 0, Math.PI * 2);
+        drawCtx.fillStyle = laserColor;
+        drawCtx.fill();
+        drawCtx.shadowBlur = 0;
+        drawCtx.beginPath();
+        drawCtx.arc(x, y, laserSize / 4, 0, Math.PI * 2);
+        drawCtx.fillStyle = "#ffffff";
+        drawCtx.fill();
+      }
       drawCtx.restore();
     }
 
@@ -7696,6 +9721,7 @@ const ClassroomOnboarding = (() => {
         pointerId: event.pointerId,
         handle,
         before: snapshotObjects(selectedObjectIds),
+        startPoint: point,
         center: {
           x: centerPx.x / Math.max(1, drawCanvas.clientWidth),
           y: centerPx.y / Math.max(1, drawCanvas.clientHeight)
@@ -7725,7 +9751,14 @@ const ClassroomOnboarding = (() => {
       const cx = selectionTransform.center.x * drawCanvas.clientWidth;
       const cy = selectionTransform.center.y * drawCanvas.clientHeight;
 
-      if (selectionTransform.handle === "rotate") {
+      if (selectionTransform.handle === "move") {
+        const dx = (point.x - selectionTransform.startPoint.x) * drawCanvas.clientWidth;
+        const dy = (point.y - selectionTransform.startPoint.y) * drawCanvas.clientHeight;
+        for (const object of objects) {
+          if (object.locked) continue;
+          moveObjectPixels(object, dx, dy);
+        }
+      } else if (selectionTransform.handle === "rotate") {
         const angle = Math.atan2(py - cy, px - cx);
         const delta = (angle - selectionTransform.startAngle) * 180 / Math.PI;
         for (const object of objects) {
@@ -7755,8 +9788,9 @@ const ClassroomOnboarding = (() => {
     function finishSelectionTransform(event) {
       if (!selectionTransform || selectionTransform.pointerId !== event.pointerId) return false;
       const before = selectionTransform.before;
+      const actionLabel = selectionTransform.handle === "move" ? "Object moved" : "Object resized/rotated";
       selectionTransform = null;
-      pushEditHistory(before, "Object moved/resized/rotated");
+      pushEditHistory(before, actionLabel);
       refreshAfterObjectEdit();
       if (selectedObjectIds.length) openObjectEditor();
       return true;
@@ -7779,6 +9813,24 @@ const ClassroomOnboarding = (() => {
       selectObject(object, append);
       openObjectEditor();
       return true;
+    }
+
+    function beginSelectionMove(event, point) {
+      const append = event.shiftKey || event.ctrlKey || event.metaKey;
+      if (!append && selectionMoveTargetAt(point)) {
+        closeEditorPopovers();
+        setStatus("Move object");
+        return beginSelectionTransform(event, point, "move");
+      }
+
+      if (append) return false;
+
+      const object = findTopObjectAt(point);
+      if (!object) return false;
+      selectObject(object, false);
+      closeEditorPopovers();
+      setStatus("Move object");
+      return beginSelectionTransform(event, point, "move");
     }
 
     function beginSelectionPath(event, point) {
@@ -7868,6 +9920,7 @@ const ClassroomOnboarding = (() => {
       if (currentTool === "select") {
         const selectionHandle = selectionHandleAt(point);
         if (selectionHandle && beginSelectionTransform(event, point, selectionHandle)) return;
+        if (beginSelectionMove(event, point)) return;
       }
 
       if (currentTool === "select") {
@@ -7906,6 +9959,9 @@ const ClassroomOnboarding = (() => {
       drawCanvas.setPointerCapture(event.pointerId);
 
       if (currentTool === "laser") {
+        isDrawing = true;
+        laserTrail.push({ x: point.x, y: point.y, time: Date.now() });
+        if (!laserTrailRafId) laserTrailRafId = requestAnimationFrame(stepLaserAnimation);
         drawAnnotations(null, point);
         return;
       }
@@ -7952,6 +10008,10 @@ const ClassroomOnboarding = (() => {
       drawAnnotations(currentStroke);
     });
 
+    // Throttle pointermove redraws in performance mode
+    let _lastMoveDrawTime = 0;
+    const _MOVE_DRAW_INTERVAL = 16; // ~60fps cap, increase to 33 for ~30fps if needed
+
     drawCanvas.addEventListener("pointermove", (event) => {
       if (!currentItem()) return;
 
@@ -7986,11 +10046,25 @@ const ClassroomOnboarding = (() => {
       if (shouldRejectPointer(event) && !isDrawing) return;
 
       if (currentTool === "laser") {
+        laserTrail.push({ x: point.x, y: point.y, time: Date.now() });
+        if (!laserTrailRafId) laserTrailRafId = requestAnimationFrame(stepLaserAnimation);
         drawAnnotations(null, point);
         return;
       }
 
       if (!isDrawing || activePointerId !== event.pointerId) return;
+
+      // Throttle draw calls in performance mode to cap frame rate and reduce CPU load
+      if (isPerfMode()) {
+        const now = performance.now();
+        if (now - _lastMoveDrawTime < _MOVE_DRAW_INTERVAL) {
+          // Still accumulate stroke points even if we skip the redraw
+          if (currentStroke) appendStrokePointsFromEvent(currentStroke, event);
+          if (currentDraft) currentDraft.end = point;
+          return;
+        }
+        _lastMoveDrawTime = now;
+      }
 
       if (currentDraft) {
         currentDraft.end = point;
@@ -8036,6 +10110,7 @@ const ClassroomOnboarding = (() => {
       if (!currentItem()) return;
 
       if (currentTool === "laser") {
+        isDrawing = false;
         drawAnnotations();
         return;
       }
@@ -8271,11 +10346,7 @@ const ClassroomOnboarding = (() => {
       const block = eraserBlockFromSize(pixelRadius);
       const w = drawCanvas.clientWidth;
       const h = drawCanvas.clientHeight;
-      let didErase = false;
 
-      // Erase every stroke under the cursor in one pass (not just the first
-      // hit found) so overlapping strokes all disappear together instead of
-      // needing repeated passes over the same spot.
       for (let i = strokes.length - 1; i >= 0; i--) {
         const stroke = strokes[i];
         if (isEraserProtectedStroke(stroke)) continue;
@@ -8287,26 +10358,22 @@ const ClassroomOnboarding = (() => {
         if (stroke.points && stroke.points.length > 1) {
           const newStrokes = splitFreehandStroke(stroke, localPoint, block, w, h);
           strokes.splice(i, 1, ...newStrokes);
-          markEraseChanged({ type: "replace", index: i, oldStroke: stroke, newStrokes }, false);
-          didErase = true;
-          continue;
+          markEraseChanged({ type: "replace", index: i, oldStroke: stroke, newStrokes }, redraw);
+          break;
         }
 
         if (isStraightLineLikeStroke(stroke)) {
           const newStrokes = splitLineStroke(stroke, localPoint, block, w, h);
           strokes.splice(i, 1, ...newStrokes);
-          markEraseChanged({ type: "replace", index: i, oldStroke: stroke, newStrokes }, false);
-          didErase = true;
-          continue;
+          markEraseChanged({ type: "replace", index: i, oldStroke: stroke, newStrokes }, redraw);
+          break;
         }
 
         const removed = [{ index: i, stroke }];
         strokes.splice(i, 1);
-        markEraseChanged({ type: "delete", removed }, false);
-        didErase = true;
+        markEraseChanged({ type: "delete", removed }, redraw);
+        break;
       }
-
-      if (didErase && redraw) requestEraserRedraw();
     }
 
     function splitFreehandStroke(stroke, point, block, w = drawCanvas.clientWidth, h = drawCanvas.clientHeight) {
@@ -8981,6 +11048,13 @@ const ClassroomOnboarding = (() => {
         <div class="editor-popover" id="popover-more">
           <h4 class="editor-popover-title">Opacity</h4>
           <div class="editor-row"><input type="range" data-editor-field="opacity" min="10" max="100" value="${opacity}"></div>
+          <h4 class="editor-popover-title">Move</h4>
+          <div class="editor-grid two">
+            <button type="button" class="editor-btn" data-editor-action="move-up"><i data-lucide="arrow-up"></i>Up</button>
+            <button type="button" class="editor-btn" data-editor-action="move-down"><i data-lucide="arrow-down"></i>Down</button>
+            <button type="button" class="editor-btn" data-editor-action="move-left"><i data-lucide="arrow-left"></i>Left</button>
+            <button type="button" class="editor-btn" data-editor-action="move-right"><i data-lucide="arrow-right"></i>Right</button>
+          </div>
           <h4 class="editor-popover-title">Layer</h4>
           <div class="editor-grid two">
             <button type="button" class="editor-btn" data-editor-action="front"><i data-lucide="bring-to-front"></i>Front</button>
@@ -9007,7 +11081,7 @@ const ClassroomOnboarding = (() => {
       editor.querySelectorAll("[data-editor-action]").forEach(button => {
         button.onclick = () => {
           handleObjectEditorAction(button.dataset.editorAction);
-          if (["front", "back", "forward", "backward", "lock", "group", "ungroup", "flip-h", "flip-v"].includes(button.dataset.editorAction)) {
+          if (["front", "back", "forward", "backward", "lock", "group", "ungroup", "flip-h", "flip-v", "move-left", "move-right", "move-up", "move-down"].includes(button.dataset.editorAction)) {
             // keep open
           } else {
             closeEditorPopovers();
@@ -9148,6 +11222,7 @@ const ClassroomOnboarding = (() => {
 
     function handleObjectEditorAction(action) {
       if (!action) return;
+      const keepMorePopoverOpen = ["front", "back", "forward", "backward", "lock", "group", "ungroup", "flip-h", "flip-v", "move-left", "move-right", "move-up", "move-down"].includes(action);
 
       if (action === "fill-transparent") applyToSelected(object => { object.fillColor = ""; });
       if (action === "stroke-thin") applyToSelected(object => setObjectStrokeWidthPx(object, 2));
@@ -9231,6 +11306,14 @@ const ClassroomOnboarding = (() => {
 
       if (objectEditorEl?.classList.contains("open")) {
         renderObjectEditor();
+        if (keepMorePopoverOpen) {
+          const popover = objectEditorEl.querySelector("#popover-more");
+          if (popover) {
+            const editorRect = objectEditorEl.getBoundingClientRect();
+            popover.classList.toggle("below", editorRect.top < 250);
+            popover.classList.add("open");
+          }
+        }
         positionObjectEditor();
       }
     }
@@ -9336,9 +11419,11 @@ const ClassroomOnboarding = (() => {
       scheduleLocalBoardAutosave(actionLabel || "Auto saved");
       if (typeof updateSaveStatus === "function") updateSaveStatus("annotations_saving");
       clearTimeout(autoSaveTimer);
+      // Use longer autosave debounce in performance mode to reduce IndexedDB write frequency
+      const delay = isPerfMode() ? 3000 : 1500;
       autoSaveTimer = setTimeout(() => {
         flushAutoSaveNow();
-      }, 1500);
+      }, delay);
     }
 
     async function flushAutoSaveNow() {
@@ -9372,46 +11457,52 @@ const ClassroomOnboarding = (() => {
 
       const leavingPageId = currentPageId();
 
-      // Switch instantly: update state and render the new page first so the
-      // UI/animation never waits on IndexedDB writes or network saves.
+      // In performance mode, don't block page change on autosave — fire it async
+      if (isPerfMode()) {
+        flushAutoSaveNow().catch(() => {});
+      } else {
+        await flushAutoSaveNow();
+      }
+
+      if (leavingPageId) {
+        if (!isPerfMode()) {
+          await saveSlideVersion("Page changed", leavingPageId, { silent: true, updatePanel: false });
+          await flushLocalPersistenceNow();
+        } else {
+          saveSlideVersion("Page changed", leavingPageId, { silent: true, updatePanel: false }).catch(() => {});
+        }
+      }
       selectedObjectIds = [];
       closeObjectEditor();
       currentIndex = next;
       await renderCurrentPage();
-
-      // Persist everything in the background — page switch is already done.
-      persistAfterPageChange(leavingPageId);
+      saveClassSession({ silent: true, flushLocal: !isPerfMode() }).catch(() => {});
     }
 
     async function goToPage(index) {
       if (index < 0 || index >= pageItems.length) return;
       const leavingPageId = currentPageId();
-      const isSamePage = leavingPageId === pageItems[index]?.id;
 
+      // In performance mode, don't block page navigation on save operations
+      if (isPerfMode()) {
+        flushAutoSaveNow().catch(() => {});
+      } else {
+        await flushAutoSaveNow();
+      }
+
+      if (leavingPageId && leavingPageId !== pageItems[index]?.id) {
+        if (!isPerfMode()) {
+          await saveSlideVersion("Page changed", leavingPageId, { silent: true, updatePanel: false });
+          await flushLocalPersistenceNow();
+        } else {
+          saveSlideVersion("Page changed", leavingPageId, { silent: true, updatePanel: false }).catch(() => {});
+        }
+      }
       selectedObjectIds = [];
       closeObjectEditor();
       currentIndex = index;
       await renderCurrentPage();
-
-      persistAfterPageChange(isSamePage ? null : leavingPageId);
-    }
-
-    // Fire-and-forget persistence used after a page switch. Runs after the
-    // new page is already rendered so navigation never feels blocked by
-    // autosave/IndexedDB/network work.
-    function persistAfterPageChange(leavingPageId) {
-      (async () => {
-        try {
-          await flushAutoSaveNow();
-          if (leavingPageId) {
-            await saveSlideVersion("Page changed", leavingPageId, { silent: true, updatePanel: false });
-            await flushLocalPersistenceNow();
-          }
-          await saveClassSession({ silent: true, flushLocal: true });
-        } catch (e) {
-          console.error("INFI-BOARD: background save after page change failed", e);
-        }
-      })();
+      saveClassSession({ silent: true, flushLocal: !isPerfMode() }).catch(() => {});
     }
 
     function currentBlankBackground() {
@@ -9481,6 +11572,33 @@ const ClassroomOnboarding = (() => {
       await addBlankPage(currentBlankBackground());
     }
 
+    async function duplicateSlideAt(index) {
+      if (index < 0 || index >= pageItems.length) return;
+      const original = pageItems[index];
+      
+      const cloned = JSON.parse(JSON.stringify(original));
+      cloned.id = createId(original.type || "blank");
+      
+      if (annotations[original.id]) {
+        annotations[cloned.id] = JSON.parse(JSON.stringify(annotations[original.id]));
+      }
+      
+      pageItems.splice(index + 1, 0, cloned);
+      currentIndex = index + 1;
+      
+      emptyBox.classList.add("hidden");
+      stage.classList.remove("hidden");
+      
+      await renderCurrentPage();
+      renderThumbnails();
+      await saveClassSession({ silent: true, flushLocal: true });
+      if (typeof saveSlideVersion === "function") {
+        await saveSlideVersion("Slide duplicated");
+        await flushLocalPersistenceNow();
+      }
+      setStatus("Slide duplicated");
+    }
+
     async function importBackgroundFile(file) {
       if (!file) return;
       const dataUrl = await new Promise((resolve, reject) => {
@@ -9521,7 +11639,7 @@ const ClassroomOnboarding = (() => {
       }
       pageItems.length = 0;
       currentIndex = 0;
-      thumbList.innerHTML = "";
+      clearThumbnailCaches();
       thumbCount.textContent = "0";
       if (pageBadge) pageBadge.textContent = "0";
       pageInfo.textContent = "No Page";
@@ -9548,7 +11666,7 @@ const ClassroomOnboarding = (() => {
 
       if (!pageItems.length) {
         currentIndex = 0;
-        thumbList.innerHTML = "";
+        clearThumbnailCaches();
         thumbCount.textContent = "0";
         if (pageBadge) pageBadge.textContent = "0";
         pageInfo.textContent = "No Page";
@@ -9729,50 +11847,299 @@ const ClassroomOnboarding = (() => {
       a.remove();
     }
 
-    async function renderThumbnails() {
-      thumbnailRenderToken++;
-      const token = thumbnailRenderToken;
+    // Thumbnail cache: keyed by page/version/render mode. Cards stay stable;
+    // canvases render lazily when visible or active.
+    const _thumbCache = new Map();
+    const _thumbCardById = new Map();
+    const _thumbVersions = new Map();
+    const _thumbRendering = new Map();
+    const _thumbRenderTasks = new Map();
+    let _thumbObserver = null;
+    let _thumbVisibleTimer = null;
 
-      thumbList.innerHTML = "";
-      thumbCount.textContent = String(pageItems.length);
-
-      for (let i = 0; i < pageItems.length; i++) {
-        if (token !== thumbnailRenderToken) return;
-
-        const item = pageItems[i];
-        const card = document.createElement("div");
-        card.className = "thumb-card" + (i === currentIndex ? " active" : "");
-        card.dataset.index = String(i);
-        attachThumbnailPointerHandlers(card, i);
-
-        const canvas = document.createElement("canvas");
-        const label = document.createElement("div");
-        label.className = "thumb-label";
-        label.textContent = item.type === "pdf" ? "PDF Page " + item.pdfPage : "Blank Board";
-        const actions = document.createElement("div");
-        actions.className = "thumb-actions";
-        const deleteBtn = document.createElement("button");
-        deleteBtn.type = "button";
-        deleteBtn.title = "Delete slide";
-        deleteBtn.setAttribute("aria-label", "Delete slide");
-        deleteBtn.innerHTML = '<i data-lucide="trash-2"></i>';
-        deleteBtn.onclick = (event) => {
-          event.stopPropagation();
-          deleteSlideAt(i);
-        };
-        actions.appendChild(deleteBtn);
-
-        card.appendChild(actions);
-        card.appendChild(canvas);
-        card.appendChild(label);
-        thumbList.appendChild(card);
-
-        await renderSingleThumbnail(canvas, item);
-      }
-      refreshIcons();
+    function _thumbCacheKey(item) {
+      const pageId = item.id || "";
+      const version = _thumbVersions.get(pageId) || 0;
+      return [
+        pageId,
+        version,
+        item.type,
+        item.pdfPage || "",
+        item.bg || "",
+        item.bgImage ? item.bgImage.length : 0,
+        isPerfMode() ? "perf" : "full"
+      ].join("|");
     }
 
-    function attachThumbnailPointerHandlers(card, index) {
+    function _thumbCacheLimit() {
+      return isPerfMode() ? 36 : 80;
+    }
+
+    function _touchThumbCache(key) {
+      const cached = _thumbCache.get(key);
+      if (!cached) return null;
+      _thumbCache.delete(key);
+      cached.lastUsed = Date.now();
+      _thumbCache.set(key, cached);
+      return cached;
+    }
+
+    function _drawCachedThumb(canvas, cached) {
+      canvas.width = cached.width;
+      canvas.height = cached.height;
+      canvas.getContext("2d").drawImage(cached.canvas, 0, 0);
+    }
+
+    function _storeThumbCache(key, sourceCanvas) {
+      if (!sourceCanvas || !sourceCanvas.width || !sourceCanvas.height) return;
+      const canvas = document.createElement("canvas");
+      canvas.width = sourceCanvas.width;
+      canvas.height = sourceCanvas.height;
+      canvas.getContext("2d").drawImage(sourceCanvas, 0, 0);
+      if (_thumbCache.has(key)) {
+        const previous = _thumbCache.get(key);
+        _releaseCanvasMemory(previous?.canvas);
+        _thumbCache.delete(key);
+      }
+      _thumbCache.set(key, { canvas, width: canvas.width, height: canvas.height, lastUsed: Date.now() });
+      while (_thumbCache.size > _thumbCacheLimit()) {
+        const oldestKey = _thumbCache.keys().next().value;
+        const oldest = _thumbCache.get(oldestKey);
+        _releaseCanvasMemory(oldest?.canvas);
+        _thumbCache.delete(oldestKey);
+      }
+    }
+
+    function _deleteThumbCacheForPage(pageId) {
+      for (const [key, cached] of _thumbCache.entries()) {
+        if (key.startsWith(pageId + "|")) {
+          _releaseCanvasMemory(cached?.canvas);
+          _thumbCache.delete(key);
+        }
+      }
+    }
+
+    function clearThumbnailCaches(options = {}) {
+      for (const active of _thumbRenderTasks.values()) {
+        try { active?.task?.cancel?.(); } catch {}
+      }
+      _thumbRenderTasks.clear();
+      clearTimeout(_thumbVisibleTimer);
+      _thumbVisibleTimer = null;
+      clearTimeout(window.thumbTimer);
+      for (const cached of _thumbCache.values()) _releaseCanvasMemory(cached?.canvas);
+      _thumbCache.clear();
+      _thumbVersions.clear();
+      _thumbRendering.clear();
+      if (!options.keepDom) {
+        if (_thumbObserver) _thumbObserver.disconnect();
+        _thumbObserver = null;
+        _thumbCardById.clear();
+        if (thumbList) thumbList.innerHTML = "";
+      }
+    }
+
+    function markThumbnailDirty(pageId = currentPageId()) {
+      if (!pageId) return;
+      _thumbVersions.set(pageId, (_thumbVersions.get(pageId) || 0) + 1);
+      _deleteThumbCacheForPage(pageId);
+      const card = _thumbCardById.get(pageId);
+      if (card) card.dataset.renderedKey = "";
+    }
+
+    function markAllThumbnailsDirty() {
+      for (const item of pageItems) markThumbnailDirty(item.id);
+      for (const card of _thumbCardById.values()) card.dataset.renderedKey = "";
+    }
+
+    function isThumbnailPanelVisible() {
+      return thumbnailSection &&
+        thumbList &&
+        !thumbnailSection.classList.contains("hidden") &&
+        !thumbList.classList.contains("hidden") &&
+        thumbnailSection.offsetParent !== null;
+    }
+
+    function ensureThumbObserver() {
+      if (_thumbObserver || !("IntersectionObserver" in window)) return _thumbObserver;
+      _thumbObserver = new IntersectionObserver(entries => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) renderThumbnailCard(entry.target);
+        }
+      }, { root: thumbnailSection, rootMargin: "160px 0px", threshold: 0.01 });
+      return _thumbObserver;
+    }
+
+    function createThumbnailCard(item, index) {
+      const card = document.createElement("div");
+      const actions = document.createElement("div");
+      actions.className = "thumb-actions pw-thumb-overlay";
+
+      const moveUpBtn = document.createElement("button");
+      moveUpBtn.type = "button";
+      moveUpBtn.title = "Move Slide Up";
+      moveUpBtn.setAttribute("aria-label", "Move Slide Up");
+      moveUpBtn.innerHTML = '<i data-lucide="arrow-up"></i>';
+      moveUpBtn.onclick = (event) => {
+        event.stopPropagation();
+        const index = Number(card.dataset.index);
+        if (index > 0) void moveSlide(index, index - 1);
+      };
+      actions.appendChild(moveUpBtn);
+
+      const moveDownBtn = document.createElement("button");
+      moveDownBtn.type = "button";
+      moveDownBtn.title = "Move Slide Down";
+      moveDownBtn.setAttribute("aria-label", "Move Slide Down");
+      moveDownBtn.innerHTML = '<i data-lucide="arrow-down"></i>';
+      moveDownBtn.onclick = (event) => {
+        event.stopPropagation();
+        const index = Number(card.dataset.index);
+        if (index < pageItems.length - 1) void moveSlide(index, index + 1);
+      };
+      actions.appendChild(moveDownBtn);
+
+      const duplicateBtn = document.createElement("button");
+      duplicateBtn.type = "button";
+      duplicateBtn.className = "pw-thumb-action";
+      duplicateBtn.title = "Duplicate slide";
+      duplicateBtn.setAttribute("aria-label", "Duplicate slide");
+      duplicateBtn.innerHTML = '<i data-lucide="copy"></i>';
+      duplicateBtn.onclick = (event) => {
+        event.stopPropagation();
+        void duplicateSlideAt(Number(card.dataset.index));
+      };
+      actions.appendChild(duplicateBtn);
+
+      const addBtn = document.createElement("button");
+      addBtn.type = "button";
+      addBtn.className = "pw-thumb-add";
+      addBtn.title = "Add slide after current";
+      addBtn.setAttribute("aria-label", "Add slide after current");
+      addBtn.innerHTML = '<i data-lucide="copy-plus"></i>';
+      addBtn.onclick = (event) => {
+        event.stopPropagation();
+        void addBlankLikeCurrentPage();
+      };
+      actions.appendChild(addBtn);
+
+      const deleteBtn = document.createElement("button");
+      deleteBtn.type = "button";
+      deleteBtn.className = "pw-thumb-delete";
+      deleteBtn.title = "Delete slide";
+      deleteBtn.setAttribute("aria-label", "Delete slide");
+      deleteBtn.innerHTML = '<i data-lucide="trash-2"></i>';
+      deleteBtn.onclick = (event) => {
+        event.stopPropagation();
+        deleteSlideAt(Number(card.dataset.index));
+      };
+      actions.appendChild(deleteBtn);
+
+      const favoriteBtn = document.createElement("button");
+      favoriteBtn.type = "button";
+      favoriteBtn.className = "pw-thumb-favorite";
+      favoriteBtn.title = "Favorite slide";
+      favoriteBtn.setAttribute("aria-label", "Favorite slide");
+      favoriteBtn.setAttribute("aria-pressed", "false");
+      favoriteBtn.innerHTML = '<i data-lucide="star"></i>';
+      favoriteBtn.onclick = (event) => {
+        event.stopPropagation();
+        const page = pageItems[Number(card.dataset.index)];
+        if (!page) return;
+        page.favorite = !page.favorite;
+        updateThumbnailCard(card, page, Number(card.dataset.index));
+        void saveClassSession({ silent: true, skipInfiCloudSave: true, localOnly: true });
+        refreshIcons();
+      };
+      actions.appendChild(favoriteBtn);
+
+      const preview = document.createElement("div");
+      preview.className = "pw-thumb-preview";
+      const canvas = document.createElement("canvas");
+      preview.appendChild(canvas);
+
+      const number = document.createElement("div");
+      number.className = "pw-thumb-number";
+
+      const lock = document.createElement("div");
+      lock.className = "pw-thumb-lock";
+      lock.title = "Slide protected";
+      lock.setAttribute("aria-hidden", "true");
+      lock.innerHTML = '<i data-lucide="shield"></i>';
+
+      const label = document.createElement("div");
+      label.className = "thumb-label";
+
+      card.appendChild(preview);
+      card.appendChild(number);
+      card.appendChild(lock);
+      card.appendChild(actions);
+      card.appendChild(label);
+      attachThumbnailPointerHandlers(card);
+      updateThumbnailCard(card, item, index);
+      return card;
+    }
+
+    function updateThumbnailCard(card, item, index) {
+      const previousPageId = card.dataset.pageId || "";
+      const isDragging = card.classList.contains("dragging");
+      card.className = [
+        "thumb-card",
+        "pw-thumb-card",
+        index === currentIndex ? "active" : "",
+        isDragging ? "dragging" : "",
+        item.favorite ? "is-favorite" : ""
+      ].filter(Boolean).join(" ");
+      card.dataset.index = String(index);
+      card.dataset.pageId = item.id || "";
+      card.setAttribute("role", "button");
+      card.setAttribute("aria-label", "Open slide " + (index + 1));
+      card.setAttribute("aria-current", index === currentIndex ? "page" : "false");
+      card.querySelector(".thumb-label").textContent = item.type === "pdf" ? "PDF Page " + item.pdfPage : "Blank Board";
+      card.querySelector(".pw-thumb-number").textContent = String(index + 1);
+      const favoriteBtn = card.querySelector(".pw-thumb-favorite");
+      if (favoriteBtn) favoriteBtn.setAttribute("aria-pressed", item.favorite ? "true" : "false");
+      if (previousPageId && previousPageId !== item.id) card.dataset.renderedKey = "";
+    }
+
+    function renderThumbnails() {
+      thumbnailRenderToken++;
+      thumbCount.textContent = String(pageItems.length);
+      const observer = ensureThumbObserver();
+      const liveIds = new Set();
+      const fragment = document.createDocumentFragment();
+
+      for (let i = 0; i < pageItems.length; i++) {
+        const item = pageItems[i];
+        liveIds.add(item.id);
+        let card = _thumbCardById.get(item.id);
+        if (!card) {
+          card = createThumbnailCard(item, i);
+          _thumbCardById.set(item.id, card);
+        } else {
+          updateThumbnailCard(card, item, i);
+        }
+        fragment.appendChild(card);
+        if (observer) observer.observe(card);
+      }
+
+      for (const [pageId, card] of _thumbCardById.entries()) {
+        if (!liveIds.has(pageId)) {
+          if (observer) observer.unobserve(card);
+          _deleteThumbCacheForPage(pageId);
+          _thumbCardById.delete(pageId);
+          _thumbVersions.delete(pageId);
+          _thumbRendering.delete(pageId);
+        }
+      }
+
+      thumbList.replaceChildren(fragment);
+      refreshIcons();
+      scheduleVisibleThumbnailRender(40);
+      renderActiveThumbnail();
+    }
+
+    function attachThumbnailPointerHandlers(card) {
       let holdTimer = null;
       let dragging = false;
       let startX = 0;
@@ -9809,11 +12176,13 @@ const ClassroomOnboarding = (() => {
           const targetIndex = Number(target?.dataset.index);
           card.classList.remove("dragging");
           lastThumbDragTime = Date.now();
-          if (Number.isInteger(targetIndex)) await moveSlide(index, targetIndex);
+          const sourceIndex = Number(card.dataset.index);
+          if (Number.isInteger(sourceIndex) && Number.isInteger(targetIndex)) await moveSlide(sourceIndex, targetIndex);
           return;
         }
 
-        if (Date.now() - lastThumbDragTime > 450) goToPage(index);
+        const index = Number(card.dataset.index);
+        if (Number.isInteger(index) && Date.now() - lastThumbDragTime > 450) goToPage(index);
       });
 
       card.addEventListener("pointercancel", () => {
@@ -9824,31 +12193,117 @@ const ClassroomOnboarding = (() => {
       });
     }
 
-    async function renderSingleThumbnail(canvas, item) {
+    function isThumbCardVisible(card) {
+      if (!isThumbnailPanelVisible()) return false;
+      const rootRect = thumbnailSection.getBoundingClientRect();
+      const rect = card.getBoundingClientRect();
+      return rect.bottom >= rootRect.top - 160 && rect.top <= rootRect.bottom + 160;
+    }
+
+    async function renderThumbnailCard(card, force = false) {
+      const pageId = card?.dataset?.pageId || "";
+      const index = Number(card?.dataset?.index);
+      const item = pageItems[index];
+      if (!item || item.id !== pageId) return;
+
+      const cacheKey = _thumbCacheKey(item);
+      if (!force && card.dataset.renderedKey === cacheKey) return;
+
+      const canvas = card.querySelector("canvas");
+      const cached = _touchThumbCache(cacheKey);
+      if (cached) {
+        _drawCachedThumb(canvas, cached);
+        card.dataset.renderedKey = cacheKey;
+        return;
+      }
+
+      if (_thumbRendering.get(pageId) === cacheKey) return;
+      _thumbRendering.set(pageId, cacheKey);
+      const token = thumbnailRenderToken;
+
+      try {
+        const rendered = await renderSingleThumbnail(canvas, item, cacheKey, token);
+        if (rendered === false) return;
+        if (token !== thumbnailRenderToken || card.dataset.pageId !== pageId || _thumbCacheKey(item) !== cacheKey) return;
+        _storeThumbCache(cacheKey, canvas);
+        card.dataset.renderedKey = cacheKey;
+      } finally {
+        if (_thumbRendering.get(pageId) === cacheKey) _thumbRendering.delete(pageId);
+      }
+    }
+
+    function renderActiveThumbnail() {
+      const item = currentItem();
+      if (!item) return;
+      const card = _thumbCardById.get(item.id);
+      if (card) renderThumbnailCard(card);
+    }
+
+    function renderVisibleThumbnails(force = false) {
+      if (!isThumbnailPanelVisible()) return;
+      let rendered = 0;
+      const maxPerPass = isPerfMode() ? 4 : 8;
+      for (const card of _thumbCardById.values()) {
+        if (!card.classList.contains("active") && !isThumbCardVisible(card)) continue;
+        renderThumbnailCard(card, force);
+        rendered++;
+        if (rendered >= maxPerPass) break;
+      }
+    }
+
+    function scheduleVisibleThumbnailRender(delay = 80, force = false) {
+      clearTimeout(_thumbVisibleTimer);
+      _thumbVisibleTimer = setTimeout(() => {
+        _thumbVisibleTimer = null;
+        renderVisibleThumbnails(force);
+      }, delay);
+    }
+
+    async function renderSingleThumbnail(canvas, item, cacheKey = "", token = thumbnailRenderToken) {
       const ctx = canvas.getContext("2d");
+      // Use smaller thumbnail in perf mode to reduce render work
+      const maxW = isPerfMode() ? 80 : 118;
 
       if (item.type === "pdf" && pdfDoc) {
         try {
           const page = await pdfDoc.getPage(item.pdfPage);
+          if (token !== thumbnailRenderToken || _thumbRendering.get(item.id) !== cacheKey) return false;
           const viewport = page.getViewport({ scale: 1 });
-          const maxW = 118;
           const scale = maxW / viewport.width;
           const thumbViewport = page.getViewport({ scale });
 
           canvas.width = Math.floor(thumbViewport.width);
           canvas.height = Math.floor(thumbViewport.height);
 
-          await page.render({ canvasContext: ctx, viewport: thumbViewport }).promise;
+          const previousTask = _thumbRenderTasks.get(item.id);
+          if (previousTask?.task && previousTask.cacheKey !== cacheKey) {
+            try { previousTask.task.cancel(); } catch {}
+          }
+
+          const renderTask = page.render({ canvasContext: ctx, viewport: thumbViewport });
+          _thumbRenderTasks.set(item.id, { task: renderTask, cacheKey, token });
+          try {
+            await renderTask.promise;
+          } catch (error) {
+            if (error && error.name === "RenderingCancelledException") return false;
+            throw error;
+          } finally {
+            const activeTask = _thumbRenderTasks.get(item.id);
+            if (activeTask?.task === renderTask) _thumbRenderTasks.delete(item.id);
+          }
+          if (token !== thumbnailRenderToken || _thumbRendering.get(item.id) !== cacheKey) return false;
           drawStrokesForExport(ctx, annotations[item.id] || [], canvas.width, canvas.height);
         } catch (error) {
           drawThumbFallback(ctx, canvas, "PDF");
         }
       } else {
-        canvas.width = 118;
-        canvas.height = 66;
+        canvas.width = maxW;
+        canvas.height = isPerfMode() ? 45 : 66;
         await drawBlankBackgroundOnCanvasAsync(ctx, item, canvas.width, canvas.height);
+        if (token !== thumbnailRenderToken || _thumbRendering.get(item.id) !== cacheKey) return false;
         drawStrokesForExport(ctx, annotations[item.id] || [], canvas.width, canvas.height);
       }
+      return true;
     }
 
     function drawThumbFallback(ctx, canvas, text) {
@@ -9863,12 +12318,22 @@ const ClassroomOnboarding = (() => {
 
     function highlightActiveThumb() {
       const cards = thumbList.querySelectorAll(".thumb-card");
-      cards.forEach((card, idx) => card.classList.toggle("active", idx === currentIndex));
+      cards.forEach((card, idx) => {
+        const active = idx === currentIndex;
+        card.classList.toggle("active", active);
+        card.setAttribute("aria-current", active ? "page" : "false");
+      });
+      renderActiveThumbnail();
     }
 
-    function renderThumbnailsSoon() {
+    function renderThumbnailsSoon(pageId = currentPageId()) {
+      markThumbnailDirty(pageId);
       clearTimeout(window.thumbTimer);
-      window.thumbTimer = setTimeout(() => renderThumbnails(), 600);
+      const delay = isPerfMode() ? 1400 : 1000;
+      window.thumbTimer = setTimeout(() => {
+        const card = _thumbCardById.get(pageId);
+        if (card && isThumbnailPanelVisible()) renderThumbnailCard(card, true);
+      }, delay);
     }
 
     function bringForward(element) {
@@ -10091,7 +12556,7 @@ const ClassroomOnboarding = (() => {
         widget.querySelector("#activateCompass").onclick = () => {
           closePopovers();
           setActiveTool("compass");
-          setStatus("Compass activated — click and drag on the page to draw a circle");
+          setStatus("Compass activated â€” click and drag on the page to draw a circle");
           widget.remove();
         };
       });
@@ -10473,7 +12938,7 @@ const ClassroomOnboarding = (() => {
         makeDraggable(lens, lens, updateMagnifier);
         const update = () => updateMagnifier(lens, Number(widget.querySelector("#magnifierZoom").value) / 100);
         widget.querySelector("#magnifierZoom").oninput = update;
-        interval = setInterval(update, 120);
+        interval = setInterval(update, isPerfMode() ? 220 : 120);
         update();
         widget._cleanup = () => { clearInterval(interval); lens?.remove(); };
       });
@@ -10608,6 +13073,11 @@ const ClassroomOnboarding = (() => {
     }
 
     bindSmartToolButton("penBtn", () => setActiveDrawTool(activeDrawTool), "drawPopover", "Pen");
+    bindSmartToolButton("laserBtn", () => setActiveTool("laser"), "laserPopover", "Laser");
+    document.getElementById("laserColorPicker").oninput = (e) => { laserColor = e.target.value; };
+    document.getElementById("laserSizeSlider").oninput = (e) => { laserSize = parseInt(e.target.value, 10); };
+    document.getElementById("laserTimeSlider").oninput = (e) => { laserTime = parseInt(e.target.value, 10); };
+
     bindSmartToolButton("eraserBtn", () => setActiveTool("eraser"), "eraserPopover", "Eraser");
     bindSmartToolButton("selectBtn", () => setActiveTool("select"), null, "Select");
     bindSmartToolButton("shapesBtn", () => setActiveTool("shape"), "shapePopover", "Shape");
@@ -10623,6 +13093,29 @@ const ClassroomOnboarding = (() => {
     document.querySelectorAll("[data-draw-tab]").forEach(btn => {
       btn.onclick = () => setActiveDrawTool(btn.dataset.drawTab);
     });
+
+    // Make toolbars independently draggable and detach them from bottom-docks flex layout
+    document.querySelectorAll(".bottom-docks .glass-pill").forEach(pill => {
+      makeDraggable(pill, pill);
+      pill.addEventListener("pointerdown", () => {
+        if (pill.style.position !== "fixed") {
+          pill.style.position = "fixed";
+          pill.style.margin = "0";
+        }
+      }, { once: true });
+    });
+
+    // Make the side bar draggable, but lock its height so it doesn't stretch when bottom becomes auto
+    const rightSidebarEl = document.getElementById("rightSidebar");
+    const sidebarHead = document.querySelector(".sidebar-head");
+    if (sidebarHead && rightSidebarEl) {
+      sidebarHead.addEventListener("pointerdown", () => {
+        if (!rightSidebarEl.style.height) {
+          rightSidebarEl.style.height = rightSidebarEl.getBoundingClientRect().height + "px";
+        }
+      }, { once: true });
+      makeDraggable(rightSidebarEl, sidebarHead);
+    }
 
     document.getElementById("colorPicker").oninput = (e) => {
       drawToolSettings[activeDrawTool].color = e.target.value;
@@ -10749,6 +13242,9 @@ const ClassroomOnboarding = (() => {
     };
 
     document.getElementById("addBlankBtn").onclick = () => addBlankLikeCurrentPage();
+    document.getElementById("pwAddSlideBtn")?.addEventListener("click", () => {
+      document.getElementById("addBlankBtn")?.click();
+    });
     document.getElementById("whiteBoardBtn").onclick = () => setCurrentBlankBackground("white");
     document.getElementById("greenBoardBtn").onclick = () => setCurrentBlankBackground("green");
     document.getElementById("blackBoardBtn").onclick = () => setCurrentBlankBackground("black");
@@ -10762,7 +13258,7 @@ const ClassroomOnboarding = (() => {
 
     document.getElementById("saveClassBtn").onclick = async () => {
       await saveClassSession({ flushLocal: true });
-      await saveSlideVersion("Classroom saved");
+      await saveSlideVersion("Classroom saved", currentPageId(), { force: true });
       await flushLocalPersistenceNow();
     };
     document.getElementById("loadClassBtn").onclick = () => loadClassSession(savedClasses.value);
@@ -10774,8 +13270,8 @@ const ClassroomOnboarding = (() => {
     document.getElementById("testINFI-CLOUDBtn").onclick = testInfiCloudSave;
     document.getElementById("importINFI-CLOUDJsonBtn")?.addEventListener("click", openInfiCloudImportDialog);
 
-    document.getElementById("sidebarToggleTop").onclick = () => rightSidebar.classList.toggle("open");
-    document.getElementById("sidebarCloseBtn").onclick = () => rightSidebar.classList.remove("open");
+    document.getElementById("sidebarToggleTop").onclick = () => setSidebarOpen(!rightSidebar.classList.contains("open"));
+    document.getElementById("sidebarCloseBtn").onclick = () => setSidebarOpen(false);
     document.querySelectorAll("[data-sidebar-tab]").forEach(btn => {
       btn.onclick = () => {
         document.querySelectorAll("[data-sidebar-tab]").forEach(tab => tab.classList.toggle("active", tab === btn));
@@ -10784,19 +13280,71 @@ const ClassroomOnboarding = (() => {
         });
       };
     });
+    function setThumbnailToggleVisual(hidden) {
+      const button = document.getElementById("toggleThumbsBtn");
+      const topButton = document.getElementById("pwHideThumbsTopBtn");
+      if (button) {
+        button.classList.toggle("is-hidden", hidden);
+        button.innerHTML = `<i data-lucide="${hidden ? "eye" : "eye-off"}"></i><span>${hidden ? "Show" : "Hide"}</span>`;
+      }
+      if (topButton) {
+        topButton.classList.toggle("is-hidden", hidden);
+        topButton.title = hidden ? "Show thumbnails" : "Hide thumbnails";
+        topButton.setAttribute("aria-label", hidden ? "Show thumbnails" : "Hide thumbnails");
+        topButton.innerHTML = `<i data-lucide="${hidden ? "eye" : "eye-off"}"></i><span>${hidden ? "Show" : "Hide"}</span>`;
+      }
+      refreshIcons();
+    }
+
+    setThumbnailToggleVisual(thumbList?.classList.contains("hidden"));
+
     document.getElementById("toggleThumbsBtn")?.addEventListener("click", () => {
-      const hidden = thumbnailSection.classList.toggle("hidden");
-      document.getElementById("toggleThumbsBtn").textContent = hidden ? "Show Thumbnails" : "Hide Thumbnails";
+      const hidden = thumbList.classList.toggle("hidden");
+      thumbnailSection.classList.toggle("is-collapsed", hidden);
+      setThumbnailToggleVisual(hidden);
+      if (!hidden) scheduleVisibleThumbnailRender(40, true);
+    });
+    document.getElementById("pwHideThumbsTopBtn")?.addEventListener("click", () => {
+      document.getElementById("toggleThumbsBtn")?.click();
+    });
+    thumbnailSection?.addEventListener("scroll", () => scheduleVisibleThumbnailRender(80), { passive: true });
+    document.addEventListener("infiboard:perfmodechange", () => {
+      clearPdfPageRenderCache();
+      clearThumbnailCaches({ keepDom: true });
+      markAllThumbnailsDirty();
+      if (pageItems.length) {
+        scheduleResizeRender();
+        renderThumbnails();
+      }
     });
     document.querySelectorAll("[data-utility]").forEach(btn => {
       btn.onclick = () => openUtilityTool(btn.dataset.utility);
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && rightSidebar.classList.contains("open")) {
+        setSidebarOpen(false);
+      }
+    });
+
+    document.addEventListener("pointerdown", (event) => {
+      if (!rightSidebar.classList.contains("open")) return;
+      const target = event.target;
+      if (!target) return;
+      if (rightSidebar.contains(target)) return;
+      if (document.getElementById("sidebarToggleTop")?.contains(target)) return;
+      if (objectEditorEl?.contains(target)) return;
+      if (target.closest?.(".bottom-docks, .topbar, .tool-popover, .object-editor, .floating-widget, .history-panel, .app-dialog-backdrop, .preview-banner, .export-progress-overlay")) return;
+
+      const clickedBoard = viewer.contains(target) || stage.contains(target) || target === drawCanvas || target === pdfCanvas;
+      if (clickedBoard) setSidebarOpen(false);
     });
 
     document.addEventListener("pointerdown", (event) => {
       if (!objectEditorEl?.classList.contains("open")) return;
       if (objectEditorEl.contains(event.target)) return;
       // Close editor when clicking outside it (including toolbar, sidebar)
-      // Allow stage clicks only if in select mode — otherwise close
+      // Allow stage clicks only if in select mode â€” otherwise close
       if (stage.contains(event.target) && currentTool === "select") return;
       closeObjectEditor();
     });
@@ -10805,12 +13353,12 @@ const ClassroomOnboarding = (() => {
     refreshIcons();
 
     classNameInput.addEventListener("change", () => {
+      const sidebarTitle = document.getElementById("pwSidebarClassTitle");
+      if (sidebarTitle) sidebarTitle.textContent = classNameInput.value.trim() || "INFI-BOARD";
       if (pageItems.length) saveClassSession({ silent: true, flushLocal: true });
     });
 
-    window.addEventListener("resize", () => {
-      if (currentItem()) renderCurrentPage();
-    });
+    window.addEventListener("resize", scheduleResizeRender);
 
     window.addEventListener("keydown", (event) => {
       const target = event.target;
@@ -10837,7 +13385,7 @@ const ClassroomOnboarding = (() => {
         toggleFullscreen();
       }
       // Note: Escape already exits fullscreen automatically via the browser's
-      // native Fullscreen API — the "fullscreenchange" listener below keeps
+      // native Fullscreen API â€” the "fullscreenchange" listener below keeps
       // the UI (icons, toolbar sizing, etc.) in sync when that happens.
     });
 
@@ -10845,8 +13393,11 @@ const ClassroomOnboarding = (() => {
     function updateClassroomChip(classroom) {
       const chip = document.getElementById("classroomChip");
       const chipText = document.getElementById("classroomChipText");
+      const sidebarTitle = document.getElementById("pwSidebarClassTitle");
       if (chip && chipText && classroom) {
-        chipText.textContent = classroom.classroomName;
+        const name = classroom.classroomName || "INFI-BOARD";
+        chipText.textContent = name;
+        if (sidebarTitle) sidebarTitle.textContent = name;
         chip.classList.remove("co-hidden");
       }
     }
@@ -10948,7 +13499,7 @@ const ClassroomOnboarding = (() => {
       // (double-clicked from a folder like Downloads), Chrome cannot resolve
       // start_url/scope against a blob: manifest and logs "invalid URL"
       // warnings plus a blocked "Unsafe attempt to load ... file:" error.
-      // Skip manifest registration entirely in that case — it's harmless to
+      // Skip manifest registration entirely in that case â€” it's harmless to
       // skip, and it removes those console warnings/errors completely.
       if (window.location.protocol === "file:") return;
       const manifest = {
@@ -11000,7 +13551,7 @@ const ClassroomOnboarding = (() => {
 
     function noteSingleFileOfflineLimit() {
       // Service workers require http(s). On file:// this API is either
-      // unavailable or registration rejects — either way we skip silently
+      // unavailable or registration rejects â€” either way we skip silently
       // so it never shows an error or affects app functionality.
       // True browser-level offline caching needs a service worker script URL.
       // This build is intentionally one physical file, so it does not create
@@ -11128,6 +13679,28 @@ const ClassroomOnboarding = (() => {
       }, 30000);
     }
 
+    function historyVersionLimit() {
+      return isPerfMode() ? 18 : 50;
+    }
+
+    function shouldThrottleHistoryVersion(actionText, doc, options = {}) {
+      if (!isPerfMode() || options.force) return false;
+      const lower = String(actionText || "").toLowerCase();
+      const isStructural =
+        lower.includes("pdf opened") ||
+        lower.includes("new slide") ||
+        lower.includes("deleted") ||
+        lower.includes("reordered") ||
+        lower.includes("restored") ||
+        lower.includes("background") ||
+        lower.includes("exported") ||
+        lower.includes("classroom saved");
+      if (isStructural) return false;
+      const last = doc?.versions?.[0];
+      if (!last) return false;
+      return Date.now() - (last.createdAt || 0) < 9000;
+    }
+
     async function saveSlideVersion(actionText, pageId = currentPageId(), options = {}) {
       const classroomId = ClassroomOnboarding.getActiveId();
       if (!classroomId || !pageId) return;
@@ -11141,6 +13714,7 @@ const ClassroomOnboarding = (() => {
       if (!doc) {
         doc = { id: docKey, classroomId: classroomId, pageId: pageId, versions: [] };
       }
+      if (shouldThrottleHistoryVersion(actionText, doc, options)) return doc;
 
       const pageItemCopy = cloneForStorage(item);
       const annotationsCopy = cloneForStorage(pageStrokes(pageId));
@@ -11154,7 +13728,8 @@ const ClassroomOnboarding = (() => {
       };
 
       doc.versions.unshift(newVersion);
-      if (doc.versions.length > 50) doc.versions = doc.versions.slice(0, 50);
+      const maxVersions = historyVersionLimit();
+      if (doc.versions.length > maxVersions) doc.versions = doc.versions.slice(0, maxVersions);
       doc.updatedAt = Date.now();
       doc.sessionId = sessionId || "";
       await putHistoryDoc(doc);
@@ -11435,7 +14010,7 @@ const ClassroomOnboarding = (() => {
       if (!name) return;
       await flushAutoSaveNow();
       await saveClassSession({ silent: true, flushLocal: true });
-      await saveSlideVersion(name);
+      await saveSlideVersion(name, currentPageId(), { force: true });
       await flushLocalPersistenceNow();
       input.value = "";
       showStatusToast("Version saved: " + name);
@@ -11514,6 +14089,9 @@ const ClassroomOnboarding = (() => {
         if (!PdfConstructor) throw new Error("jsPDF is not available");
 
         let outputPdf = null;
+        const exportCanvas = document.createElement("canvas");
+        const ctx = exportCanvas.getContext("2d", { alpha: false });
+        const pdfScale = isPerfMode() ? 1.35 : 2.1;
 
         for (let i = 0; i < pageItems.length; i++) {
           if (progressDetail) {
@@ -11522,30 +14100,31 @@ const ClassroomOnboarding = (() => {
           }
 
           const item = pageItems[i];
-          const canvas = document.createElement("canvas");
-          const ctx = canvas.getContext("2d");
 
           let w = 1920;
           let h = 1080;
 
           if (item.type === "pdf" && pdfDoc) {
             const page = await pdfDoc.getPage(item.pdfPage);
-            const viewport = page.getViewport({ scale: 2.25 });
+            const viewport = page.getViewport({ scale: pdfScale });
             w = viewport.width;
             h = viewport.height;
-            canvas.width = w;
-            canvas.height = h;
+            exportCanvas.width = w;
+            exportCanvas.height = h;
 
             await page.render({ canvasContext: ctx, viewport }).promise;
           } else {
-            canvas.width = w;
-            canvas.height = h;
+            exportCanvas.width = w;
+            exportCanvas.height = h;
             await drawBlankBackgroundOnCanvasAsync(ctx, item, w, h);
           }
 
           drawStrokesForExport(ctx, annotations[item.id] || [], w, h);
 
-          const imageData = canvas.toDataURL("image/png");
+          const imageType = isPerfMode() ? "JPEG" : "PNG";
+          const imageData = isPerfMode()
+            ? exportCanvas.toDataURL("image/jpeg", 0.86)
+            : exportCanvas.toDataURL("image/png");
           const orientation = w > h ? "landscape" : "portrait";
 
           if (!outputPdf) {
@@ -11554,8 +14133,12 @@ const ClassroomOnboarding = (() => {
             outputPdf.addPage([w, h], orientation);
           }
 
-          outputPdf.addImage(imageData, "PNG", 0, 0, w, h);
+          outputPdf.addImage(imageData, imageType, 0, 0, w, h);
+          ctx.clearRect(0, 0, w, h);
+          if (isPerfMode()) await new Promise(resolve => setTimeout(resolve, 0));
         }
+        exportCanvas.width = 0;
+        exportCanvas.height = 0;
 
         if (progressDetail) {
           progressTitle.textContent = "Export complete";
@@ -11602,11 +14185,24 @@ const ClassroomOnboarding = (() => {
     }
 
     document.getElementById("exportPdfBtn").onclick = exportAnnotatedPDF;
-    document.getElementById("exportPdfBtnBottom").onclick = exportAnnotatedPDF;
+
 
     startSaveStatusTicker();
     window.addEventListener("online", () => updateSaveStatus(pageItems.length ? "local_saved" : "INFI-CLOUD_direct"));
     window.addEventListener("offline", () => updateSaveStatus("offline"));
+
+    // Debounce window resize to avoid triggering repeated PDF re-renders
+    // (important on touch/smart-board panels where virtual keyboard causes resize events)
+    let _resizeTimer = null;
+    function scheduleResizeRender() {
+      clearTimeout(_resizeTimer);
+      const delay = isPerfMode() ? 300 : 220;
+      _resizeTimer = setTimeout(() => {
+        _resizeTimer = null;
+        if (currentItem()) renderCurrentPage();
+      }, delay);
+    }
+    window.addEventListener("resize", scheduleResizeRender);
 
     window.addEventListener("beforeunload", () => {
       if (pageItems.length || sessionId) {
@@ -11648,31 +14244,54 @@ const ClassroomOnboarding = (() => {
       }, 3000);
     }
 
-    function toggleFullscreen() {
-      const isFS = !!document.fullscreenElement;
+    let cssFullscreenFallback = false;
+
+    function getFullscreenElement() {
+      return document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement || null;
+    }
+
+    async function requestNativeFullscreen(element) {
+      if (element.requestFullscreen) return element.requestFullscreen();
+      if (element.webkitRequestFullscreen) return element.webkitRequestFullscreen();
+      if (element.msRequestFullscreen) return element.msRequestFullscreen();
+      throw new Error("Fullscreen API unavailable");
+    }
+
+    async function exitNativeFullscreen() {
+      if (document.exitFullscreen) return document.exitFullscreen();
+      if (document.webkitExitFullscreen) return document.webkitExitFullscreen();
+      if (document.msExitFullscreen) return document.msExitFullscreen();
+    }
+
+    async function toggleFullscreen() {
+      const isFS = !!getFullscreenElement() || cssFullscreenFallback;
       if (!isFS) {
-        // Enter native fullscreen
         const element = document.documentElement;
-        if (element.requestFullscreen) {
-          element.requestFullscreen();
-        } else if (element.webkitRequestFullscreen) {
-          element.webkitRequestFullscreen();
-        } else if (element.msRequestFullscreen) {
-          element.msRequestFullscreen();
+        try {
+          if (document.fullscreenEnabled === false && !element.webkitRequestFullscreen && !element.msRequestFullscreen) {
+            throw new Error("Fullscreen permission denied");
+          }
+          await requestNativeFullscreen(element);
+          cssFullscreenFallback = false;
+        } catch (error) {
+          cssFullscreenFallback = true;
+          updateFullscreenUI(true, "Teaching layout enabled");
+          if (currentItem()) renderCurrentPage();
+          setStatus("Fullscreen unavailable; teaching layout enabled");
         }
       } else {
-        // Exit native fullscreen
-        if (document.exitFullscreen) {
-          document.exitFullscreen();
-        } else if (document.webkitExitFullscreen) {
-          document.webkitExitFullscreen();
-        } else if (document.msExitFullscreen) {
-          document.msExitFullscreen();
+        cssFullscreenFallback = false;
+        try {
+          if (getFullscreenElement()) await exitNativeFullscreen();
+        } catch (error) {
+          console.warn("Fullscreen exit failed", error);
         }
+        updateFullscreenUI(false);
+        if (currentItem()) renderCurrentPage();
       }
     }
 
-    function updateFullscreenUI(isActive) {
+    function updateFullscreenUI(isActive, toastMessage = "") {
       const fsBtn = document.getElementById("fullscreenBtn");
       const exitBtn = document.getElementById("exitFullscreenBtn");
 
@@ -11686,7 +14305,7 @@ const ClassroomOnboarding = (() => {
           fsBtn.innerHTML = '<i data-lucide="minimize"></i>';
         }
         if (exitBtn) exitBtn.classList.remove("hidden");
-        showStatusToast("Full screen mode enabled");
+        showStatusToast(toastMessage || "Full screen mode enabled");
       } else {
         if (appEl) appEl.classList.remove("fullscreen-active");
         document.body.classList.remove("fullscreen-active");
@@ -11707,12 +14326,17 @@ const ClassroomOnboarding = (() => {
     }
 
     // Set up listeners for fullscreen state changes
-    document.addEventListener("fullscreenchange", () => {
-      const isActive = !!document.fullscreenElement;
+    function handleFullscreenChange() {
+      const isActive = !!getFullscreenElement();
+      if (isActive) cssFullscreenFallback = false;
       updateFullscreenUI(isActive);
       // Re-render to adapt size/aspect ratio
       if (currentItem()) renderCurrentPage();
-    });
+    }
+
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    document.addEventListener("webkitfullscreenchange", handleFullscreenChange);
+    document.addEventListener("MSFullscreenChange", handleFullscreenChange);
 
     // Toggle click handlers
     document.getElementById("fullscreenBtn").onclick = toggleFullscreen;
