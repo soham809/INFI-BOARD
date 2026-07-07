@@ -1882,6 +1882,26 @@ body.fullscreen-active .fullscreen-datetime {
       box-shadow: var(--dock-shadow);
       backdrop-filter: blur(18px);
       -webkit-backdrop-filter: blur(18px);
+      cursor: grab;
+      touch-action: none;
+    }
+
+    #sidebarToggleTop.dragging-handle {
+      cursor: grabbing;
+      transition: none !important;
+    }
+
+    /* Once dragged away from its default docked position, it no longer
+       makes sense for the icon to look "attached" to the screen edge
+       (flat left side, right-only rounding) — round it off on all sides
+       and restore its full width/height so it looks right anywhere. */
+    #sidebarToggleTop.sbt-free.pw-sidebar-handle {
+      border-radius: 14px !important;
+      border-left: 1px solid rgba(148, 163, 184, 0.22) !important;
+      width: 42px !important;
+      height: 42px !important;
+      min-width: 42px !important;
+      min-height: 42px !important;
     }
 
     body.fullscreen-active #sidebarToggleTop,
@@ -1905,11 +1925,26 @@ body.fullscreen-active .fullscreen-datetime {
       right: 18px;
       bottom: 16px;
       z-index: 30;
-      display: flex;
+      display: grid;
+      grid-template-columns: auto 1fr auto;
       align-items: center;
-      justify-content: space-between;
       gap: 18px;
       pointer-events: none;
+      width: auto;
+      max-width: calc(100vw - 36px);
+    }
+
+    /* Explicit column placement so the left/right groups can never swap
+       or collapse into each other, even if one group is briefly hidden
+       or re-flowed by a layout change (e.g. entering/exiting fullscreen). */
+    .bottom-docks .glass-pill:first-child {
+      grid-column: 1;
+      justify-self: start;
+    }
+
+    .bottom-docks .glass-pill:last-child {
+      grid-column: 3;
+      justify-self: end;
     }
 
     .bottom-docks::-webkit-scrollbar {
@@ -1920,11 +1955,11 @@ body.fullscreen-active .fullscreen-datetime {
       pointer-events: auto;
       display: flex;
       align-items: center;
-      gap: 6px;
-      min-height: 54px;
-      padding: 6px;
+      gap: 5px;
+      min-height: 46px;
+      padding: 5px;
       border: 1px solid rgba(255, 255, 255, 0.22);
-      border-radius: 21px;
+      border-radius: 18px;
       background:
         linear-gradient(180deg, rgba(255, 255, 255, 0.21), rgba(255, 255, 255, 0.08)),
         rgba(10, 14, 24, 0.72);
@@ -1940,21 +1975,30 @@ body.fullscreen-active .fullscreen-datetime {
 
     .tool-icon-btn,
     .pill-action {
-      width: 42px;
-      height: 42px;
-      display: inline-grid;
-      place-items: center;
+      width: 36px;
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       padding: 0;
-      border-radius: 14px;
+      border-radius: 12px;
       color: #f8fbff;
       background: rgba(255, 255, 255, 0.12);
       border: 1px solid rgba(255, 255, 255, 0.1);
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      line-height: 0;
       transition:
         transform var(--motion-fast) var(--ease-smooth),
         background var(--motion-fast) var(--ease-smooth),
         border-color var(--motion-fast) var(--ease-smooth),
         box-shadow var(--motion-fast) var(--ease-smooth);
+    }
+
+    .tool-icon-btn svg,
+    .pill-action svg {
+      display: block;
+      margin: 0 auto;
+      flex-shrink: 0;
     }
 
     .pill-action {
@@ -1975,16 +2019,17 @@ body.fullscreen-active .fullscreen-datetime {
     }
 
     .page-badge {
-      min-width: 44px;
-      height: 42px;
-      display: inline-flex;
+      min-width: 36px;
+      height: 36px;
+      display: flex;
       align-items: center;
       justify-content: center;
-      padding: 0 10px;
-      border-radius: 13px;
+      padding: 0 8px;
+      border-radius: 11px;
       color: #06101a;
-      font-size: 15px;
+      font-size: 14px;
       font-weight: 900;
+      line-height: 1;
       background: linear-gradient(180deg, #ffffff, #ccecff);
       box-shadow: inset 0 -8px 18px rgba(37, 99, 235, 0.15), 0 10px 24px rgba(0, 0, 0, 0.22);
       position: relative;
@@ -3392,18 +3437,43 @@ body.fullscreen-active .fullscreen-datetime {
 
     .app.fullscreen-active .bottom-docks,
     body.fullscreen-active .bottom-docks {
+      position: fixed !important;
       left: max(10px, calc(var(--safe-left) + 10px)) !important;
       right: max(10px, calc(var(--safe-right) + 10px)) !important;
       bottom: max(10px, calc(var(--safe-bottom) + 10px)) !important;
-      z-index: 9999 !important;
+      z-index: 2147482000 !important;
+      display: grid !important;
+      grid-template-columns: auto 1fr auto !important;
       pointer-events: none !important;
       width: auto !important;
+      max-width: calc(100vw - 20px) !important;
       gap: 10px !important;
+      transform: none !important;
     }
 
     .app.fullscreen-active .bottom-docks .glass-pill,
     body.fullscreen-active .bottom-docks .glass-pill {
       pointer-events: auto !important;
+      position: relative !important;
+      left: auto !important;
+      right: auto !important;
+      top: auto !important;
+      bottom: auto !important;
+      transform: none !important;
+    }
+
+    /* Lock the left group to the left column and the right group to the
+       right column while in fullscreen, so they can never swap sides. */
+    .app.fullscreen-active .bottom-docks .glass-pill:first-child,
+    body.fullscreen-active .bottom-docks .glass-pill:first-child {
+      grid-column: 1 !important;
+      justify-self: start !important;
+    }
+
+    .app.fullscreen-active .bottom-docks .glass-pill:last-child,
+    body.fullscreen-active .bottom-docks .glass-pill:last-child {
+      grid-column: 3 !important;
+      justify-self: end !important;
     }
 
     .app.fullscreen-active .bottom-docks .right-pill,
@@ -3412,6 +3482,18 @@ body.fullscreen-active .fullscreen-datetime {
     body.fullscreen-active .bottom-docks .left-pill {
       flex: 0 0 auto !important;
       min-width: max-content !important;
+    }
+
+    /* Page navigation controls must always remain visible, in fullscreen
+       and normal mode, and must never depend on the topbar. */
+    .page-badge,
+    #prevBtn,
+    #nextBtn,
+    #addBlankBtn {
+      flex: 0 0 auto !important;
+      display: inline-flex !important;
+      visibility: visible !important;
+      opacity: 1 !important;
     }
 
     .app.fullscreen-active .bottom-docks .left-pill,
@@ -3460,6 +3542,37 @@ body.fullscreen-active .fullscreen-datetime {
         width: 8px !important;
         height: 8px !important;
         right: 5px !important;
+      }
+    }
+
+    /* Compact bottom toolbar for laptop and smart-panel screens
+       (e.g. 1280x720, 1366x768), in normal or fullscreen mode. */
+    @media (max-width: 1400px), (max-height: 800px) {
+      .bottom-docks {
+        left: 10px !important;
+        right: 10px !important;
+        bottom: 8px !important;
+        gap: 8px !important;
+      }
+
+      .bottom-docks .glass-pill {
+        min-height: 42px !important;
+        padding: 5px !important;
+        gap: 5px !important;
+        border-radius: 16px !important;
+      }
+
+      .bottom-docks .tool-icon-btn,
+      .bottom-docks .pill-action {
+        width: 38px !important;
+        height: 38px !important;
+        border-radius: 12px !important;
+      }
+
+      .bottom-docks .page-badge {
+        height: 38px !important;
+        min-width: 42px !important;
+        font-size: 13px !important;
       }
     }
 
@@ -4639,8 +4752,8 @@ body.fullscreen-active .fullscreen-datetime {
        FINAL PW CLEAN SIDEBAR PATCH — compact slide navigator only
        ============================================ */
     #sidebarToggleTop.pw-sidebar-handle {
-      top: max(88px, calc(var(--safe-top) + 84px)) !important;
-      left: max(0px, var(--safe-left)) !important;
+      top: var(--sbt-top, max(88px, calc(var(--safe-top) + 84px))) !important;
+      left: var(--sbt-left, max(0px, var(--safe-left))) !important;
       z-index: 118 !important;
       width: 28px !important;
       height: 76px !important;
@@ -4676,7 +4789,7 @@ body.fullscreen-active .fullscreen-datetime {
     }
 
     .right-sidebar.pw-sidebar {
-      top: max(64px, calc(var(--safe-top) + 60px)) !important;
+      top: var(--sbt-panel-top, max(64px, calc(var(--safe-top) + 60px))) !important;
       left: max(0px, var(--safe-left)) !important;
       bottom: max(68px, calc(var(--safe-bottom) + 64px)) !important;
       z-index: 117 !important;
@@ -5254,15 +5367,15 @@ body.fullscreen-active .fullscreen-datetime {
 
     .app.fullscreen-active .right-sidebar.pw-sidebar,
     body.fullscreen-active .right-sidebar.pw-sidebar {
-      top: max(8px, calc(var(--safe-top) + 8px)) !important;
+      top: var(--sbt-panel-top, max(8px, calc(var(--safe-top) + 8px))) !important;
       bottom: max(58px, calc(var(--safe-bottom) + 54px)) !important;
       z-index: 2147482500 !important;
     }
 
     body.fullscreen-active #sidebarToggleTop.pw-sidebar-handle,
     .app.fullscreen-active #sidebarToggleTop.pw-sidebar-handle {
-      top: max(22px, calc(var(--safe-top) + 18px)) !important;
-      left: max(0px, var(--safe-left)) !important;
+      top: var(--sbt-top, max(22px, calc(var(--safe-top) + 18px))) !important;
+      left: var(--sbt-left, max(0px, var(--safe-left))) !important;
       z-index: 2147482501 !important;
     }
 
@@ -6252,6 +6365,31 @@ const ClassroomOnboarding = (() => {
   };
 })();
 
+    // --- Bottom Toolbar Layout Guard ---
+    // Strips any accidental left/top/right/bottom/transform/position values
+    // that could have been applied to the bottom toolbar groups, so the left
+    // group always stays bottom-left and the right group always stays
+    // bottom-right, regardless of what triggered a layout change.
+    function resetBottomDockLayout() {
+      document.querySelectorAll(".bottom-docks .glass-pill").forEach(el => {
+        el.style.left = "";
+        el.style.top = "";
+        el.style.right = "";
+        el.style.bottom = "";
+        el.style.transform = "";
+        el.style.translate = "";
+        el.style.position = "";
+        el.style.marginLeft = "";
+        el.style.marginRight = "";
+      });
+    }
+    function scheduleBottomDockReset() {
+      resetBottomDockLayout();
+      requestAnimationFrame(resetBottomDockLayout);
+      setTimeout(resetBottomDockLayout, 50);
+      setTimeout(resetBottomDockLayout, 300);
+    }
+
     // --- Viewport Sync for Fullscreen / Smart Panels ---
     function syncViewportVars() {
       const vVw = window.visualViewport ? window.visualViewport.width : window.innerWidth;
@@ -6260,11 +6398,13 @@ const ClassroomOnboarding = (() => {
       document.documentElement.style.setProperty('--app-vh', `${window.innerHeight}px`);
       document.documentElement.style.setProperty('--visual-vw', `${vVw}px`);
       document.documentElement.style.setProperty('--visual-vh', `${vVh}px`);
+      scheduleBottomDockReset();
     }
     window.addEventListener('resize', syncViewportVars);
     window.addEventListener('orientationchange', syncViewportVars);
     document.addEventListener('fullscreenchange', syncViewportVars);
     document.addEventListener('webkitfullscreenchange', syncViewportVars);
+    document.addEventListener('DOMContentLoaded', scheduleBottomDockReset);
     if (window.visualViewport) {
       window.visualViewport.addEventListener('resize', syncViewportVars);
       window.visualViewport.addEventListener('scroll', syncViewportVars);
@@ -6444,6 +6584,20 @@ const ClassroomOnboarding = (() => {
     let laserTrailRafId = null;
     let lastBoardBackground = "default";
     let zoom = 1;
+
+    // Zoom range limits. In fullscreen ("teaching") mode the page is only
+    // allowed to zoom out 10% (down to 0.9) and zoom in 60% (up to 1.6),
+    // so the content stays readable on a projector/smart panel. In normal
+    // mode the full 25%-500% range is still available.
+    function getZoomLimits() {
+      const isFs = !!(document.body.classList.contains("fullscreen-active") ||
+        (appEl && appEl.classList.contains("fullscreen-active")));
+      return isFs ? { min: 0.9, max: 1.6 } : { min: 0.25, max: 5 };
+    }
+    function clampZoom(value) {
+      const { min, max } = getZoomLimits();
+      return Math.max(min, Math.min(max, value));
+    }
     let fitMode = "screen";
     let isDrawing = false;
     let currentStroke = null;
@@ -6467,6 +6621,12 @@ const ClassroomOnboarding = (() => {
     let pdfRenderToken = 0;
     let pinchZoomState = null;
     let pinchRenderTimer = null;
+    let pinchZoomRafId = null;
+    // Last place the user touched, tapped, or clicked on the board — this is
+    // the focal point the Zoom In / Zoom Out buttons zoom toward, so tapping
+    // a spot on a smart panel and then pressing the zoom button zooms into
+    // that exact spot instead of a fixed corner/center.
+    let lastZoomFocalClientPoint = null;
     const backgroundImageCache = new Map();
     let selectedObjectIds = [];
     let copiedObjectBundle = null;
@@ -6636,6 +6796,7 @@ const ClassroomOnboarding = (() => {
         sidebarToggle.title = open ? "Slide navigator open" : "Open slide navigator";
       }
       if (open) scheduleVisibleThumbnailRender(60);
+      if (typeof scheduleBottomDockReset === "function") scheduleBottomDockReset();
     }
 
     setSidebarOpen(false);
@@ -8312,6 +8473,7 @@ const ClassroomOnboarding = (() => {
       drawAnnotations();
       updatePageInfo();
       highlightActiveThumb();
+      if (typeof scheduleBottomDockReset === "function") scheduleBottomDockReset();
     }
 
     // Reusable offscreen canvas for PDF rendering (avoids GC churn)
@@ -9730,33 +9892,144 @@ const ClassroomOnboarding = (() => {
       if (touches.length < 2) return false;
       const distance = pointerDistance(touches[0], touches[1]);
       if (distance < 12) return false;
+
+      const midX = (touches[0].clientX + touches[1].clientX) / 2;
+      const midY = (touches[0].clientY + touches[1].clientY) / 2;
+
       pinchZoomState = {
         startDistance: distance,
-        startZoom: zoom
+        startZoom: zoom,
+        midX,
+        midY
       };
+
+      // A second finger has landed — immediately cancel any in-progress
+      // single-finger tool action so pinch zoom never leaves behind a
+      // stray stroke, eraser mark, or dragged selection/object.
       isDrawing = false;
       activePointerId = null;
       currentStroke = null;
       currentDraft = null;
+
+      if (selectionTransform) selectionTransform = null;
+      if (selectionPath) selectionPath = null;
+
+      if (activeEraserPointers.size) {
+        activeEraserPointers.clear();
+        eraserPointerRadii.clear();
+        eraserPointerLastPoints.clear();
+        finishEraserSession();
+        eraserPreview = null;
+      }
+      setDrawingPerformanceMode(false);
+
       drawAnnotations();
       setStatus("Pinch zoom");
       return true;
+    }
+
+    function endPinchZoom() {
+      if (pinchZoomRafId) {
+        cancelAnimationFrame(pinchZoomRafId);
+        pinchZoomRafId = null;
+      }
+      pinchZoomState = null;
+    }
+
+    // Re-renders the page and keeps whatever content is under (clientX,
+    // clientY) pinned under that exact same screen point after the zoom
+    // level changes. Used by the Zoom In / Zoom Out buttons (anchored to
+    // the last place the user touched/clicked) and by pinch/trackpad zoom.
+    // Assumes `zoom` has already been set to the new target value.
+    async function zoomAtClientPoint(clientX, clientY) {
+      if (!currentItem()) return;
+
+      const rectBefore = stage.getBoundingClientRect();
+      // Clamp to the stage bounds so a stored point from before a page
+      // change / resize (or a point technically outside the stage) can't
+      // send the scroll position somewhere wild.
+      const fracX = rectBefore.width ? Math.min(1, Math.max(0, (clientX - rectBefore.left) / rectBefore.width)) : 0.5;
+      const fracY = rectBefore.height ? Math.min(1, Math.max(0, (clientY - rectBefore.top) / rectBefore.height)) : 0.5;
+
+      await renderCurrentPage();
+
+      const rectAfter = stage.getBoundingClientRect();
+      const actualX = rectAfter.left + fracX * rectAfter.width;
+      const actualY = rectAfter.top + fracY * rectAfter.height;
+      viewer.scrollLeft += (actualX - clientX);
+      viewer.scrollTop += (actualY - clientY);
+    }
+
+    // Returns the point the next single-tap zoom action (Zoom In/Out
+    // buttons) should anchor to: the last place the user touched/clicked
+    // the board, or the middle of the viewer if nothing has been touched
+    // yet (e.g. right after opening a page).
+    function getZoomFocalPoint() {
+      if (lastZoomFocalClientPoint) return lastZoomFocalClientPoint;
+      const viewerRect = viewer.getBoundingClientRect();
+      return { x: viewerRect.left + viewerRect.width / 2, y: viewerRect.top + viewerRect.height / 2 };
     }
 
     function updatePinchZoom() {
       if (!pinchZoomState) return false;
       const touches = touchPointers();
       if (touches.length < 2) {
-        pinchZoomState = null;
+        endPinchZoom();
         return false;
       }
 
       const distance = pointerDistance(touches[0], touches[1]);
-      zoom = Math.max(0.25, Math.min(5, pinchZoomState.startZoom * (distance / pinchZoomState.startDistance)));
-      clearTimeout(pinchRenderTimer);
-      pinchRenderTimer = setTimeout(() => {
-        if (currentItem()) renderCurrentPage();
-      }, 20);
+      // clampZoom() enforces the min/max range, and dividing two live touch
+      // distances can never be negative/zero/NaN/Infinite here since we
+      // already guarded startDistance >= 12 when the gesture began — but
+      // guard explicitly anyway so a stray 0/degenerate reading can never
+      // corrupt the zoom value.
+      const nextZoom = pinchZoomState.startZoom * (distance / pinchZoomState.startDistance);
+      if (Number.isFinite(nextZoom) && nextZoom > 0) {
+        zoom = clampZoom(nextZoom);
+      }
+
+      // Track the LIVE two-finger midpoint (in viewport coordinates) — this
+      // is the dynamic zoom focal point. It is recalculated on every move,
+      // so it changes depending on wherever the user actually places their
+      // fingers (left, right, top, bottom, center — never a fixed spot).
+      pinchZoomState.midX = (touches[0].clientX + touches[1].clientX) / 2;
+      pinchZoomState.midY = (touches[0].clientY + touches[1].clientY) / 2;
+
+      // Re-render at most once per animation frame so fast finger movement
+      // on lower-end/smart-panel hardware doesn't queue up redundant PDF
+      // re-renders and cause lag.
+      if (!pinchZoomRafId) {
+        pinchZoomRafId = requestAnimationFrame(() => {
+          pinchZoomRafId = null;
+          if (!pinchZoomState || !currentItem()) return;
+
+          const midX = pinchZoomState.midX;
+          const midY = pinchZoomState.midY;
+
+          // Capture where the pinch midpoint sits relative to the stage
+          // BEFORE the resize, as a fraction of the stage's current size.
+          const rectBefore = stage.getBoundingClientRect();
+          const fracX = rectBefore.width ? (midX - rectBefore.left) / rectBefore.width : 0.5;
+          const fracY = rectBefore.height ? (midY - rectBefore.top) / rectBefore.height : 0.5;
+
+          renderCurrentPage();
+
+          // After the resize, figure out where that same fractional point
+          // on the stage now landed on screen, and nudge the viewer's
+          // scroll so it lines back up exactly under the fingers. This is
+          // what keeps the content under the pinch midpoint "pinned" there
+          // through the zoom (proper focal-point zoom, not a fixed origin).
+          // Both the PDF canvas and the annotation canvas are resized
+          // together inside resizeStage(), so they stay perfectly aligned;
+          // adjusting scroll here moves both in lockstep.
+          const rectAfter = stage.getBoundingClientRect();
+          const actualX = rectAfter.left + fracX * rectAfter.width;
+          const actualY = rectAfter.top + fracY * rectAfter.height;
+          viewer.scrollLeft += (actualX - midX);
+          viewer.scrollTop += (actualY - midY);
+        });
+      }
       return true;
     }
 
@@ -9958,6 +10231,21 @@ const ClassroomOnboarding = (() => {
       return true;
     }
 
+    // Passive tracker: remembers where the user last touched/tapped/clicked
+    // on the board so the Zoom In / Zoom Out buttons know where to zoom
+    // toward. Runs independently of drawing/eraser/selection logic below —
+    // it only records a point, never calls preventDefault or consumes the
+    // event.
+    viewer.addEventListener("pointerdown", (event) => {
+      lastZoomFocalClientPoint = { x: event.clientX, y: event.clientY };
+    });
+    viewer.addEventListener("pointermove", (event) => {
+      // Only track hover for mouse/pen — for touch, pointerdown (the tap
+      // itself) is the meaningful "where did the user point" signal.
+      if (event.pointerType === "touch" && !(event.buttons & 1)) return;
+      lastZoomFocalClientPoint = { x: event.clientX, y: event.clientY };
+    });
+
     drawCanvas.addEventListener("pointerdown", (event) => {
       if (!currentItem()) return;
       closePopovers();
@@ -10144,7 +10432,7 @@ const ClassroomOnboarding = (() => {
       }
 
       if (pinchZoomState && touchPointers().length < 2) {
-        pinchZoomState = null;
+        endPinchZoom();
         saveClassSession({ silent: true, skipInfiCloudSave: true, localOnly: true });
         drawAnnotations();
         return;
@@ -10191,23 +10479,104 @@ const ClassroomOnboarding = (() => {
       drawAnnotations();
     });
 
-    drawCanvas.addEventListener("pointercancel", (event) => {
-      activePointers.delete(event.pointerId);
-      activeEraserPointers.delete(event.pointerId);
-      eraserPointerRadii.delete(event.pointerId);
-      eraserPointerLastPoints.delete(event.pointerId);
-      if (!activeEraserPointers.size) finishEraserSession();
-      if (!activeEraserPointers.size) eraserPreview = null;
-      cancelSelectionTransform(event);
-      cancelSelectionPath(event);
-      if (touchPointers().length < 2) pinchZoomState = null;
+    // Fully resets all in-progress drawing/erasing state. Used by
+    // pointercancel, and also by situations where pointerup/pointercancel
+    // never arrive at all (losing pointer capture unexpectedly, the window
+    // losing focus mid-erase, a browser/OS popup stealing the pointer) —
+    // those were exactly the cases that left the eraser "stuck" active.
+    function forceResetDrawingInputState(pointerId = null) {
+      if (pointerId !== null) {
+        activePointers.delete(pointerId);
+        activeEraserPointers.delete(pointerId);
+        eraserPointerRadii.delete(pointerId);
+        eraserPointerLastPoints.delete(pointerId);
+      } else {
+        activePointers.clear();
+        activeEraserPointers.clear();
+        eraserPointerRadii.clear();
+        eraserPointerLastPoints.clear();
+      }
+      if (!activeEraserPointers.size) {
+        finishEraserSession();
+        eraserPreview = null;
+      }
+      endPinchZoom();
       isDrawing = false;
       setDrawingPerformanceMode(false);
       activePointerId = null;
       currentStroke = null;
       currentDraft = null;
       drawAnnotations();
+    }
+
+    drawCanvas.addEventListener("pointercancel", (event) => {
+      cancelSelectionTransform(event);
+      cancelSelectionPath(event);
+      if (touchPointers().length < 2) endPinchZoom();
+      forceResetDrawingInputState(event.pointerId);
     });
+
+    // If the browser drops pointer capture without a pointerup/pointercancel
+    // (can happen with some stylus/palm-rejection drivers), clean up the
+    // same way so the eraser doesn't stay stuck "on".
+    drawCanvas.addEventListener("lostpointercapture", (event) => {
+      if (activeEraserPointers.has(event.pointerId) || isDrawing) {
+        forceResetDrawingInputState(event.pointerId);
+      }
+    });
+
+    // If the app/tab loses focus mid-erase (alt-tab, a native dialog,
+    // switching apps on a tablet), there's no guarantee pointerup ever
+    // fires — reset everything so the eraser isn't still "on" on return.
+    window.addEventListener("blur", () => forceResetDrawingInputState());
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) forceResetDrawingInputState();
+    });
+
+    // Laptop touchpad pinch-zoom support: browsers report a two-finger
+    // trackpad pinch as a wheel event with ctrlKey set (this is also how
+    // Ctrl+scroll arrives, so it doubles as a keyboard-modifier zoom too).
+    // Uses the exact same focal-point math as the touch pinch handler above
+    // so the cursor position — not a fixed origin — stays anchored under
+    // the pointer through the zoom.
+    let trackpadZoomRafId = null;
+    let trackpadZoomPending = null;
+
+    viewer.addEventListener("wheel", (event) => {
+      if (!event.ctrlKey) return; // plain scroll — leave untouched
+      if (!currentItem()) return;
+      event.preventDefault();
+
+      const zoomFactor = Math.exp(-event.deltaY * 0.01);
+      const nextZoom = zoom * zoomFactor;
+      if (Number.isFinite(nextZoom) && nextZoom > 0) {
+        zoom = clampZoom(nextZoom);
+      }
+
+      trackpadZoomPending = { midX: event.clientX, midY: event.clientY };
+
+      // Throttle to one render per animation frame, same as touch pinch.
+      if (!trackpadZoomRafId) {
+        trackpadZoomRafId = requestAnimationFrame(() => {
+          trackpadZoomRafId = null;
+          if (!trackpadZoomPending || !currentItem()) return;
+          const { midX, midY } = trackpadZoomPending;
+          trackpadZoomPending = null;
+
+          const rectBefore = stage.getBoundingClientRect();
+          const fracX = rectBefore.width ? (midX - rectBefore.left) / rectBefore.width : 0.5;
+          const fracY = rectBefore.height ? (midY - rectBefore.top) / rectBefore.height : 0.5;
+
+          renderCurrentPage();
+
+          const rectAfter = stage.getBoundingClientRect();
+          const actualX = rectAfter.left + fracX * rectAfter.width;
+          const actualY = rectAfter.top + fracY * rectAfter.height;
+          viewer.scrollLeft += (actualX - midX);
+          viewer.scrollTop += (actualY - midY);
+        });
+      }
+    }, { passive: false });
 
     drawCanvas.addEventListener("click", (event) => {
       if (!currentItem() || canvasPointerMoved) return;
@@ -13153,10 +13522,9 @@ const ClassroomOnboarding = (() => {
       btn.onclick = () => setActiveDrawTool(btn.dataset.drawTab);
     });
 
-    // Make toolbars independently draggable and detach them from bottom-docks flex layout
-    document.querySelectorAll(".bottom-docks .glass-pill").forEach(pill => {
-      makeDraggable(pill, pill);
-    });
+    // NOTE: the bottom toolbar (.bottom-docks .glass-pill) is intentionally
+    // NOT made draggable. It must remain fixed and stable at all times, in
+    // both normal and fullscreen mode (see resetBottomDockLayout below).
 
     // Make the side bar draggable, but lock its height so it doesn't stretch when bottom becomes auto
     const rightSidebarEl = document.getElementById("rightSidebar");
@@ -13233,13 +13601,15 @@ const ClassroomOnboarding = (() => {
     document.getElementById("removeAllSlidesBtn").onclick = () => deleteAllSlides();
 
     document.getElementById("zoomInBtn").onclick = async () => {
-      zoom = Math.min(5, zoom + 0.15);
-      await renderCurrentPage();
+      const focal = getZoomFocalPoint();
+      zoom = clampZoom(zoom + 0.15);
+      await zoomAtClientPoint(focal.x, focal.y);
     };
 
     document.getElementById("zoomOutBtn").onclick = async () => {
-      zoom = Math.max(0.25, zoom - 0.15);
-      await renderCurrentPage();
+      const focal = getZoomFocalPoint();
+      zoom = clampZoom(zoom - 0.15);
+      await zoomAtClientPoint(focal.x, focal.y);
     };
 
     document.getElementById("fitScreenBtn").onclick = async () => {
@@ -13324,6 +13694,112 @@ const ClassroomOnboarding = (() => {
     document.getElementById("importINFI-CLOUDJsonBtn")?.addEventListener("click", openInfiCloudImportDialog);
 
     document.getElementById("sidebarToggleTop").onclick = () => setSidebarOpen(!rightSidebar.classList.contains("open"));
+
+    // Let the user drag the sidebar toggle icon anywhere on screen. A plain
+    // tap (no real movement) still opens/closes the sidebar as before; the
+    // icon only starts moving once the pointer travels past a small
+    // threshold, so clicks aren't accidentally turned into drags.
+    (function makeSidebarToggleDraggable() {
+      const btn = document.getElementById("sidebarToggleTop");
+      if (!btn) return;
+      const root = document.documentElement;
+
+      let dragging = false;
+      let moved = false;
+      let startX = 0, startY = 0;
+      let offsetX = 0, offsetY = 0;
+
+      function currentLeft() {
+        return parseFloat(getComputedStyle(btn).left) || 0;
+      }
+      function currentTop() {
+        return parseFloat(getComputedStyle(btn).top) || 0;
+      }
+
+      // The sidebar panel opens right where the icon currently is: its top
+      // follows the icon's top, clamped so the panel keeps a sensible
+      // minimum height instead of getting crushed if the icon sits low.
+      function syncSidebarPanelToIcon(iconTop) {
+        const minTop = 8;
+        const bottomReserve = 74;
+        const minPanelHeight = 260;
+        const maxTop = Math.max(minTop, window.innerHeight - bottomReserve - minPanelHeight);
+        const panelTop = Math.max(minTop, Math.min(maxTop, iconTop));
+        root.style.setProperty("--sbt-panel-top", panelTop + "px");
+      }
+
+      function setPosition(left, top) {
+        const maxX = window.innerWidth - btn.offsetWidth - 4;
+        const maxY = window.innerHeight - btn.offsetHeight - 4;
+        const clampedLeft = Math.max(4, Math.min(maxX, left));
+        const clampedTop = Math.max(4, Math.min(maxY, top));
+        // Set as CSS custom properties on <html>, not plain left/top: the
+        // button's position is controlled by !important stylesheet rules
+        // (so it can still be repositioned for fullscreen/perf-mode/etc),
+        // and only a custom property read via var(...) inside those rules
+        // can win — a plain inline style.left would just get overridden
+        // right back. Setting it on the root (rather than just the button)
+        // also lets the sidebar panel — a separate element — read the same
+        // value to open from wherever the icon now is.
+        root.style.setProperty("--sbt-left", clampedLeft + "px");
+        root.style.setProperty("--sbt-top", clampedTop + "px");
+        btn.classList.add("sbt-free");
+        syncSidebarPanelToIcon(clampedTop);
+      }
+
+      function clampToViewport() {
+        if (!btn.classList.contains("sbt-free")) return;
+        setPosition(currentLeft(), currentTop());
+      }
+
+      btn.addEventListener("pointerdown", (event) => {
+        if (event.button !== undefined && event.button !== 0) return;
+        dragging = true;
+        moved = false;
+        startX = event.clientX;
+        startY = event.clientY;
+        const rect = btn.getBoundingClientRect();
+        offsetX = event.clientX - rect.left;
+        offsetY = event.clientY - rect.top;
+        btn.setPointerCapture?.(event.pointerId);
+      });
+
+      btn.addEventListener("pointermove", (event) => {
+        if (!dragging) return;
+        const dx = event.clientX - startX;
+        const dy = event.clientY - startY;
+        if (!moved && Math.hypot(dx, dy) > 6) {
+          moved = true;
+          btn.classList.add("dragging-handle");
+        }
+        if (!moved) return;
+        setPosition(event.clientX - offsetX, event.clientY - offsetY);
+      });
+
+      const endDrag = (event) => {
+        if (!dragging) return;
+        dragging = false;
+        btn.releasePointerCapture?.(event.pointerId);
+        btn.classList.remove("dragging-handle");
+      };
+      btn.addEventListener("pointerup", endDrag);
+      btn.addEventListener("pointercancel", endDrag);
+
+      // Swallow the click that follows a real drag so it doesn't also
+      // toggle the sidebar open/closed.
+      btn.addEventListener("click", (event) => {
+        if (moved) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          moved = false;
+        }
+      }, true);
+
+      // Keep the icon on-screen if the window/viewport changes size.
+      window.addEventListener("resize", clampToViewport);
+      window.addEventListener("orientationchange", clampToViewport);
+    })();
+
     document.getElementById("sidebarCloseBtn").onclick = () => setSidebarOpen(false);
     document.querySelectorAll("[data-sidebar-tab]").forEach(btn => {
       btn.onclick = () => {
@@ -14316,31 +14792,55 @@ const ClassroomOnboarding = (() => {
       if (document.msExitFullscreen) return document.msExitFullscreen();
     }
 
+    // Guards against re-entrant calls: if the button (or dblclick, or a
+    // keyboard shortcut) fires again while a fullscreen request/exit is
+    // still in flight, ignore it instead of racing the browser's async
+    // fullscreen transition. This is what previously let two overlapping
+    // toggles desynchronize the fullscreen state from the toolbar layout.
+    let isFullscreenChanging = false;
+
     async function toggleFullscreen() {
-      const isFS = !!getFullscreenElement() || cssFullscreenFallback;
-      if (!isFS) {
-        const element = document.documentElement;
-        try {
-          if (document.fullscreenEnabled === false && !element.webkitRequestFullscreen && !element.msRequestFullscreen) {
-            throw new Error("Fullscreen permission denied");
+      if (isFullscreenChanging) return;
+      isFullscreenChanging = true;
+      try {
+        const isFS = !!getFullscreenElement() || cssFullscreenFallback;
+        if (!isFS) {
+          const element = document.documentElement;
+          try {
+            if (document.fullscreenEnabled === false && !element.webkitRequestFullscreen && !element.msRequestFullscreen) {
+              throw new Error("Fullscreen permission denied");
+            }
+            await requestNativeFullscreen(element);
+            cssFullscreenFallback = false;
+          } catch (error) {
+            // No native Fullscreen API support (e.g. some Android/smart-panel
+            // browsers) — fall back to a CSS-only fullscreen layout instead
+            // of leaving the button unresponsive.
+            cssFullscreenFallback = true;
+            updateFullscreenUI(true, "Teaching layout enabled");
+            if (currentItem()) renderCurrentPage();
+            setStatus("Fullscreen unavailable; teaching layout enabled");
           }
-          await requestNativeFullscreen(element);
+        } else {
           cssFullscreenFallback = false;
-        } catch (error) {
-          cssFullscreenFallback = true;
-          updateFullscreenUI(true, "Teaching layout enabled");
+          try {
+            if (getFullscreenElement()) await exitNativeFullscreen();
+          } catch (error) {
+            console.warn("Fullscreen exit failed", error);
+          }
+          updateFullscreenUI(false);
           if (currentItem()) renderCurrentPage();
-          setStatus("Fullscreen unavailable; teaching layout enabled");
         }
-      } else {
-        cssFullscreenFallback = false;
-        try {
-          if (getFullscreenElement()) await exitNativeFullscreen();
-        } catch (error) {
-          console.warn("Fullscreen exit failed", error);
-        }
-        updateFullscreenUI(false);
-        if (currentItem()) renderCurrentPage();
+      } finally {
+        // Real fullscreen transitions resolve asynchronously via the
+        // fullscreenchange event (handleFullscreenChange), which is what
+        // actually applies the fullscreen-active class and lays out the
+        // toolbar — never guessed here on click. This just clears the
+        // re-entrancy guard and gives the toolbar one more safety pass.
+        setTimeout(() => {
+          isFullscreenChanging = false;
+          if (typeof scheduleBottomDockReset === "function") scheduleBottomDockReset();
+        }, 250);
       }
     }
 
@@ -14378,13 +14878,23 @@ const ClassroomOnboarding = (() => {
       }
     }
 
-    // Set up listeners for fullscreen state changes
+    // Set up listeners for fullscreen state changes.
+    // This only runs in response to the browser's real fullscreenchange
+    // event (or the CSS fallback path above) — never guessed on click —
+    // so the toolbar layout is always applied after the state actually
+    // changes, not before.
     function handleFullscreenChange() {
       const isActive = !!getFullscreenElement();
       if (isActive) cssFullscreenFallback = false;
       updateFullscreenUI(isActive);
+      // Snap the current zoom back into range if it's outside what's
+      // allowed in the mode we just entered (e.g. was zoomed to 300% in
+      // normal mode, then switched to fullscreen where max is 160%).
+      const clamped = clampZoom(zoom);
+      if (clamped !== zoom) zoom = clamped;
       // Re-render to adapt size/aspect ratio
       if (currentItem()) renderCurrentPage();
+      if (typeof scheduleBottomDockReset === "function") scheduleBottomDockReset();
     }
 
     document.addEventListener("fullscreenchange", handleFullscreenChange);
