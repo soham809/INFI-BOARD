@@ -12359,6 +12359,11 @@ const ClassroomOnboarding = (() => {
         if (event.target.closest("button, input, textarea, select, label, a, [data-no-drag]")) return;
         dragging = true;
         bringForward(element);
+        const style = window.getComputedStyle(element);
+        if (style.position !== "fixed" && style.position !== "absolute") {
+          element.style.position = "fixed";
+          element.style.margin = "0";
+        }
         const rect = element.getBoundingClientRect();
         element.style.left = rect.left + "px";
         element.style.top = rect.top + "px";
@@ -13097,12 +13102,6 @@ const ClassroomOnboarding = (() => {
     // Make toolbars independently draggable and detach them from bottom-docks flex layout
     document.querySelectorAll(".bottom-docks .glass-pill").forEach(pill => {
       makeDraggable(pill, pill);
-      pill.addEventListener("pointerdown", () => {
-        if (pill.style.position !== "fixed") {
-          pill.style.position = "fixed";
-          pill.style.margin = "0";
-        }
-      }, { once: true });
     });
 
     // Make the side bar draggable, but lock its height so it doesn't stretch when bottom becomes auto
