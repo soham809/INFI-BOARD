@@ -1205,6 +1205,10 @@ body.fullscreen-active .fullscreen-datetime {
     }
 
     :root {
+      --app-vw: 100vw;
+      --app-vh: 100vh;
+      --visual-vw: 100vw;
+      --visual-vh: 100vh;
       color-scheme: dark;
       --panel: rgba(0, 0, 0, 0.58);
       --panel2: rgba(255, 255, 255, 0.11);
@@ -3380,52 +3384,83 @@ body.fullscreen-active .fullscreen-datetime {
     }
 
     /* Fullscreen Mode Toolbar Compactness Overrides */
-    .app.fullscreen-active .bottom-docks {
-      bottom: 8px !important;
-      left: 10px !important;
-      right: 10px !important;
+    html.fullscreen-active, body.fullscreen-active, .app.fullscreen-active {
+      width: var(--app-vw, 100vw) !important;
+      height: var(--app-vh, 100vh) !important;
+      overflow: hidden !important;
+    }
+
+    .app.fullscreen-active .bottom-docks,
+    body.fullscreen-active .bottom-docks {
+      left: max(10px, calc(var(--safe-left) + 10px)) !important;
+      right: max(10px, calc(var(--safe-right) + 10px)) !important;
+      bottom: max(10px, calc(var(--safe-bottom) + 10px)) !important;
+      z-index: 9999 !important;
+      pointer-events: none !important;
+      width: auto !important;
       gap: 10px !important;
     }
 
-    .app.fullscreen-active .glass-pill {
-      min-height: 40px !important;
-      padding: 4px !important;
-      gap: 4px !important;
-      border-radius: 14px !important;
+    .app.fullscreen-active .bottom-docks .glass-pill,
+    body.fullscreen-active .bottom-docks .glass-pill {
+      pointer-events: auto !important;
     }
 
-    .app.fullscreen-active .tool-icon-btn,
-    .app.fullscreen-active .pill-action {
-      width: 32px !important;
-      height: 32px !important;
-      border-radius: 10px !important;
+    .app.fullscreen-active .bottom-docks .right-pill,
+    body.fullscreen-active .bottom-docks .right-pill,
+    .app.fullscreen-active .bottom-docks .left-pill,
+    body.fullscreen-active .bottom-docks .left-pill {
+      flex: 0 0 auto !important;
+      min-width: max-content !important;
     }
 
-    .app.fullscreen-active .tool-icon-btn svg,
-    .app.fullscreen-active .pill-action svg {
-      width: 15px !important;
-      height: 15px !important;
-      stroke-width: 2.1 !important;
+    .app.fullscreen-active .bottom-docks .left-pill,
+    body.fullscreen-active .bottom-docks .left-pill {
+      max-width: calc(var(--app-vw, 100vw) - 24px) !important;
+      overflow-x: auto !important;
+      scrollbar-width: none !important;
+    }
+    .app.fullscreen-active .bottom-docks .left-pill::-webkit-scrollbar,
+    body.fullscreen-active .bottom-docks .left-pill::-webkit-scrollbar {
+      display: none !important;
     }
 
-    .app.fullscreen-active #eraserBtn svg {
-      width: 15px !important;
-      height: 15px !important;
-    }
-
-    .app.fullscreen-active .page-badge {
-      min-width: 34px !important;
-      height: 32px !important;
-      padding: 0 8px !important;
-      font-size: 12px !important;
-      border-radius: 10px !important;
-    }
-
-    .app.fullscreen-active .page-badge:after {
-      bottom: -3px !important;
-      width: 8px !important;
-      height: 8px !important;
-      right: 5px !important;
+    @media (max-height: 800px), (pointer: coarse) {
+      .app.fullscreen-active .glass-pill {
+        min-height: 40px !important;
+        padding: 4px !important;
+        gap: 4px !important;
+        border-radius: 14px !important;
+      }
+      .app.fullscreen-active .tool-icon-btn,
+      .app.fullscreen-active .pill-action {
+        width: 38px !important;
+        height: 38px !important;
+        border-radius: 10px !important;
+      }
+      .app.fullscreen-active .tool-icon-btn svg,
+      .app.fullscreen-active .pill-action svg {
+        width: 18px !important;
+        height: 18px !important;
+        stroke-width: 2.1 !important;
+      }
+      .app.fullscreen-active #eraserBtn svg {
+        width: 18px !important;
+        height: 18px !important;
+      }
+      .app.fullscreen-active .page-badge {
+        min-width: 34px !important;
+        height: 32px !important;
+        padding: 0 8px !important;
+        font-size: 13px !important;
+        border-radius: 10px !important;
+      }
+      .app.fullscreen-active .page-badge:after {
+        bottom: -3px !important;
+        width: 8px !important;
+        height: 8px !important;
+        right: 5px !important;
+      }
     }
 
     /* Save Status Floating Indicator */
@@ -6216,6 +6251,25 @@ const ClassroomOnboarding = (() => {
     },
   };
 })();
+
+    // --- Viewport Sync for Fullscreen / Smart Panels ---
+    function syncViewportVars() {
+      const vVw = window.visualViewport ? window.visualViewport.width : window.innerWidth;
+      const vVh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+      document.documentElement.style.setProperty('--app-vw', `${window.innerWidth}px`);
+      document.documentElement.style.setProperty('--app-vh', `${window.innerHeight}px`);
+      document.documentElement.style.setProperty('--visual-vw', `${vVw}px`);
+      document.documentElement.style.setProperty('--visual-vh', `${vVh}px`);
+    }
+    window.addEventListener('resize', syncViewportVars);
+    window.addEventListener('orientationchange', syncViewportVars);
+    document.addEventListener('fullscreenchange', syncViewportVars);
+    document.addEventListener('webkitfullscreenchange', syncViewportVars);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', syncViewportVars);
+      window.visualViewport.addEventListener('scroll', syncViewportVars);
+    }
+    syncViewportVars();
 
     const pdfjsLib = window.pdfjsLib || window["pdfjs-dist/build/pdf"];
     pdfjsLib.GlobalWorkerOptions.workerSrc =
