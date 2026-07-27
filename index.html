@@ -2055,8 +2055,8 @@ body.fullscreen-active .fullscreen-datetime {
 
     .tool-popover {
       position: fixed;
-      right: 18px;
-      bottom: 94px;
+      left: 50%;
+      top: 50%;
       z-index: 40;
       width: min(410px, calc(100vw - 20px));
       padding: 12px;
@@ -2068,8 +2068,8 @@ body.fullscreen-active .fullscreen-datetime {
       box-shadow: 0 24px 70px rgba(0, 0, 0, 0.56);
       backdrop-filter: blur(10px) saturate(1.25);
       -webkit-backdrop-filter: blur(10px) saturate(1.25);
-      animation: panelFloatIn var(--motion-medium) var(--ease-spring) both;
-      transform-origin: bottom right;
+      animation: panelCenterFloatIn var(--motion-medium) var(--ease-spring) both;
+      transform-origin: center;
     }
 
     .popover-tabs,
@@ -4620,16 +4620,31 @@ body.fullscreen-active .fullscreen-datetime {
       }
     }
 
+    @keyframes panelCenterFloatIn {
+      from {
+        opacity: 0;
+        transform: translate3d(-50%, calc(-50% + 6px), 0) scale(0.99);
+      }
+      to {
+        opacity: 1;
+        transform: translate3d(-50%, -50%, 0) scale(1);
+      }
+    }
+
     @keyframes spin {
       to { transform: rotate(360deg); }
     }
 
     .history-panel,
     .pwa-install-banner,
-    .tool-popover,
     .object-editor,
     .glass-pill {
       transform: translateZ(0);
+      backface-visibility: hidden;
+    }
+
+    .tool-popover {
+      transform: translate3d(-50%, -50%, 0);
       backface-visibility: hidden;
     }
 
@@ -7950,8 +7965,13 @@ const ClassroomOnboarding = (() => {
     let pageItems = [];
     let currentIndex = 0;
 
-    let currentTool = "pen";
     let activeDrawTool = "pen";
+    try {
+      const savedActiveTool = localStorage.getItem("infiboard:activeDrawTool");
+      if (savedActiveTool) activeDrawTool = savedActiveTool;
+    } catch(e) {}
+
+    let currentTool = activeDrawTool;
     let currentColor = "#ff0000";
     let currentSize = 6;
     let currentOpacity = 1;
@@ -8029,12 +8049,20 @@ const ClassroomOnboarding = (() => {
     let selectionAspectLocked = true;
     const editorPresetColors = ["#ef4444", "#f97316", "#facc15", "#22c55e", "#38bdf8", "#2563eb", "#a855f7", "#ffffff", "#111827"];
 
-    const drawToolSettings = {
+    const defaultDrawToolSettings = {
       pen: { color: "#ff0000", size: 6, opacity: 1, sharpness: 1, brush: "round" },
       pencil: { color: "#111827", size: 4, opacity: 0.82, sharpness: 0.45, brush: "chalk" },
       highlighter: { color: "#facc15", size: 18, opacity: 0.34, sharpness: 0.8, brush: "marker" },
-    aiShapePen: { color: "#38bdf8", size: 4, opacity: 1, sharpness: 0.8, brush: "round" }
+      aiShapePen: { color: "#38bdf8", size: 4, opacity: 1, sharpness: 0.8, brush: "round" }
     };
+
+    let drawToolSettings = defaultDrawToolSettings;
+    try {
+      const savedSettings = localStorage.getItem("infiboard:drawToolSettings");
+      if (savedSettings) {
+        drawToolSettings = JSON.parse(savedSettings);
+      }
+    } catch(e) {}
 
     const shapeSettings = { color: "#38bdf8", size: 5, opacity: 1 };
     const lineSettings = { color: "#38bdf8", size: 4, opacity: 1 };
@@ -8536,6 +8564,11 @@ const ClassroomOnboarding = (() => {
       currentOpacity = settings.opacity;
       currentSharpness = settings.sharpness;
       currentBrush = settings.brush || "round";
+
+      try {
+        localStorage.setItem("infiboard:drawToolSettings", JSON.stringify(drawToolSettings));
+        localStorage.setItem("infiboard:activeDrawTool", activeDrawTool);
+      } catch(e) {}
 
       const colorInput = document.getElementById("colorPicker");
       const sizeInput = document.getElementById("sizeSlider");
@@ -15627,8 +15660,19 @@ function drawStroke(ctx, stroke, w, h) {
       results.style.display = "none";
 
       try {
-        const apiKey = (window.ENV && window.ENV.OPENROUTER_API_KEY) || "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";
-        const systemPrompt = `You are a professional teacher. Generate exactly ${numQ} multiple-choice quiz questions (${diff} difficulty) based on the provided input. 
+        const keyPool = [
+          (window.ENV && window.ENV.OPENROUTER_API_KEY),
+          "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",
+          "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",
+          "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"
+        ].filter(Boolean);
+
+        let resp = null;
+        let lastError = null;
+
+        for (const apiKey of keyPool) {
+          try {
+            const systemPrompt = `You are a professional teacher. Generate exactly ${numQ} multiple-choice quiz questions (${diff} difficulty) based on the provided input. 
 Return ONLY a raw JSON array of objects with no markdown wrappers or formatting.
 Required JSON format:
 [
@@ -15640,20 +15684,35 @@ Required JSON format:
   }
 ]`;
 
-        const resp = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Authorization": `Bearer ${apiKey}`
-          },
-          body: JSON.stringify({
-            model: "google/gemma-4-26b-a4b-it:free",
-            messages: [
-              { role: "system", content: systemPrompt },
-              { role: "user", content: promptContent }
-            ]
-          })
-        });
+            resp = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "Authorization": `Bearer ${apiKey}`
+              },
+              body: JSON.stringify({
+                model: "google/gemma-4-26b-a4b-it:free",
+                messages: [
+                  { role: "system", content: systemPrompt },
+                  { role: "user", content: promptContent }
+                ]
+              })
+            });
+
+            if (resp.ok) {
+              break;
+            } else {
+              const errData = await resp.json().catch(() => ({}));
+              lastError = new Error(errData.error?.message || `Request failed with status ${resp.status}`);
+            }
+          } catch (e) {
+            lastError = e;
+          }
+        }
+
+        if (!resp || !resp.ok) {
+          throw lastError || new Error("All API keys failed or returned errors.");
+        }
 
         const data = await resp.json();
         const rawText = data.choices[0].message.content.trim();
