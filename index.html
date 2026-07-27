@@ -17916,6 +17916,103 @@ initAiSidebarResize();
       document.getElementById("historyPanel").classList.add("hidden");
     };
 
+    async function sendPdfToTelegram(customName = "") {
+      const botToken = window.ENV?.TELEGRAM_BOT_TOKEN;
+      const chatId = window.ENV?.TELEGRAM_CHAT_ID;
+
+      if (!botToken || !chatId) {
+        console.warn("[Telegram] Bot token or Chat ID is missing in ENV. Configuration needed in env.js");
+        return;
+      }
+
+      console.log("[Telegram] Preparing compressed PDF for Telegram upload...");
+      
+      try {
+        let PdfConstructor = window.jspdf?.jsPDF;
+        if (!PdfConstructor) {
+          await new Promise((resolve, reject) => {
+            if (window.jspdf?.jsPDF) { resolve(); return; }
+            const script = document.createElement("script");
+            script.src = "https://unpkg.com/jspdf@2.5.1/dist/jspdf.umd.min.js";
+            script.onload = resolve;
+            script.onerror = () => reject(new Error("Failed to load jsPDF library."));
+            document.head.appendChild(script);
+          });
+          PdfConstructor = window.jspdf?.jsPDF;
+        }
+
+        if (!PdfConstructor) return;
+
+        let outputPdf = null;
+        const exportCanvas = document.createElement("canvas");
+        const ctx = exportCanvas.getContext("2d", { alpha: false });
+        
+        // Use a optimized scale (1.2x) and compression (JPEG 0.70) to ensure the file remains well under 15MB
+        const pdfScale = 1.2;
+
+        for (let i = 0; i < pageItems.length; i++) {
+          const item = pageItems[i];
+          let w = 1920;
+          let h = 1080;
+
+          if (item.type === "pdf" && pdfDoc) {
+            const page = await pdfDoc.getPage(item.pdfPage);
+            const viewport = page.getViewport({ scale: pdfScale });
+            w = viewport.width;
+            h = viewport.height;
+            exportCanvas.width = w;
+            exportCanvas.height = h;
+            await page.render({ canvasContext: ctx, viewport }).promise;
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+          } else {
+            exportCanvas.width = w;
+            exportCanvas.height = h;
+            await drawBlankBackgroundOnCanvasAsync(ctx, item, w, h);
+          }
+
+          drawStrokesForExport(ctx, annotations[item.id] || [], w, h);
+
+          const imageData = exportCanvas.toDataURL("image/jpeg", 0.70);
+          const orientation = w > h ? "landscape" : "portrait";
+
+          if (!outputPdf) {
+            outputPdf = new PdfConstructor({ orientation, unit: "pt", format: [w, h] });
+          } else {
+            outputPdf.addPage([w, h], orientation);
+          }
+          outputPdf.addImage(imageData, "JPEG", 0, 0, w, h);
+          ctx.clearRect(0, 0, w, h);
+        }
+
+        exportCanvas.width = 0;
+        exportCanvas.height = 0;
+
+        const pdfBlob = outputPdf.output("blob");
+        const classroom = ClassroomOnboarding.getClassroom(ClassroomOnboarding.getActiveId());
+        const cName = classroom ? classroom.classroomName : "Classroom";
+        const filename = `INFI-BOARD_${cName.replace(/[^\w\-]+/g, "_")}_ManualSave.pdf`;
+
+        const formData = new FormData();
+        formData.append("chat_id", chatId);
+        formData.append("document", pdfBlob, filename);
+        formData.append("caption", `📝 Manual Save: ${customName || "Unnamed Version"}\nClassroom: ${cName}\nSize: ${(pdfBlob.size / (1024 * 1024)).toFixed(2)} MB`);
+
+        const tgResp = await fetch(`https://api.telegram.org/bot${botToken}/sendDocument`, {
+          method: "POST",
+          body: formData
+        });
+
+        if (tgResp.ok) {
+          console.log("[Telegram] PDF sent successfully.");
+          showStatusToast("Backup sent to Telegram!");
+        } else {
+          console.error("[Telegram] Upload failed:", await tgResp.text());
+        }
+      } catch (err) {
+        console.error("[Telegram] Error processing upload:", err);
+      }
+    }
+
     document.getElementById("saveCustomVersionBtn").onclick = async () => {
       const input = document.getElementById("customVersionNameInput");
       const name = input.value.trim();
@@ -17926,6 +18023,9 @@ initAiSidebarResize();
       await flushLocalPersistenceNow();
       input.value = "";
       showStatusToast("Version saved: " + name);
+      
+      // Upload PDF backup to Telegram in background
+      sendPdfToTelegram(name);
     };
 
     document.getElementById("customVersionNameInput").onkeydown = async (e) => {
