@@ -1,8 +1,0 @@
-# INFI-BOARD — Cloudflare Pages Deployment
-# Sensitive files — DO NOT commit to GitHub
-env.js
-*.bak
-.env
-.DS_Store
-Thumbs.db
-node_modules/
