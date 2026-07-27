@@ -1,0 +1,39 @@
+# Cloudflare Pages — Custom Headers
+# Applies to all routes unless overridden below
+
+/*
+  # Allow iframe embedding of AI.html within same origin
+  X-Frame-Options: SAMEORIGIN
+  # Security headers
+  X-Content-Type-Options: nosniff
+  X-XSS-Protection: 1; mode=block
+  Referrer-Policy: strict-origin-when-cross-origin
+  # Permissions for mic/camera (needed by INFI-AI)
+  Permissions-Policy: microphone=*, camera=*, clipboard-read=*, clipboard-write=*
+  # CSP: allow same-origin + trusted CDNs used by the app
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdnjs.cloudflare.com https://unpkg.com https://cdn.jsdelivr.net https://fonts.googleapis.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://fonts.gstatic.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https: http:; connect-src 'self' https://openrouter.ai https://api.openrouter.ai https://api.telegram.org wss:; frame-src 'self'; worker-src 'self'; media-src 'self' blob:;
+
+# Static assets — aggressive caching (fingerprinted by Cloudflare)
+/styles/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/js/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# HTML files — must revalidate (no stale cache)
+/*.html
+  Cache-Control: no-cache, must-revalidate
+
+/
+  Cache-Control: no-cache, must-revalidate
+
+# Service worker — always fresh
+/sw.js
+  Cache-Control: no-cache, no-store, must-revalidate
+
+# env.js — always fresh (injected at edge or locally)
+/env.js
+  Cache-Control: no-cache, no-store, must-revalidate
