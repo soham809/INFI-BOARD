@@ -22,23 +22,6 @@
 
 
   (async () => {
-    async function loadExternalScript(src) {
-      if ([...document.scripts].some(script => script.src === src)) return;
-      await new Promise((resolve, reject) => {
-        const script = document.createElement("script");
-        script.src = src;
-        script.async = false;
-        script.onload = resolve;
-        script.onerror = () => reject(new Error("Failed to load " + src));
-        document.head.appendChild(script);
-      });
-    }
-
-    await Promise.all([
-      loadExternalScript("https://unpkg.com/pdfjs-dist@3.11.174/build/pdf.min.js"),
-      loadExternalScript("https://unpkg.com/jspdf@2.5.1/dist/jspdf.umd.min.js"),
-      loadExternalScript("https://unpkg.com/lucide@latest/dist/umd/lucide.min.js")
-    ]);
 
 /* ============================================
    NEW UI: Classroom Onboarding
