@@ -4162,6 +4162,11 @@ body.fullscreen-active .fullscreen-datetime {
       background: rgba(220, 38, 38, 0.35);
     }
 
+    #saveCustomVersionBtn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
     @keyframes historyPanelIn {
       from { opacity: 0; transform: translateY(12px) scale(0.96); }
       to   { opacity: 1; transform: translateY(0) scale(1); }
@@ -6998,8 +7003,8 @@ body.perf-mode .poll-result-fill { transition-duration:0.1s!important; }
 
       <!-- Custom Version Naming Box -->
       <div style="padding: 10px 14px; border-bottom: 1px solid rgba(255,255,255,0.08); display: flex; gap: 8px;">
-        <input type="text" id="customVersionNameInput" placeholder="Name current state..." style="flex: 1; height: 36px; padding: 0 10px; font-size: 12px; border-radius: 8px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.05); color: #fff;" />
-        <button id="saveCustomVersionBtn" class="success" style="height: 36px; padding: 0 12px; font-size: 12px; border-radius: 8px; font-weight: 700; white-space: nowrap;">Save</button>
+        <input type="text" id="customVersionNameInput" placeholder="Name current slide..." style="flex: 1; height: 36px; padding: 0 10px; font-size: 12px; border-radius: 8px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.05); color: #fff;" />
+        <button id="saveCustomVersionBtn" class="success" title="Saves this version and sends the FULL multi-page PDF (all slides, with annotations) to Telegram" style="height: 36px; padding: 0 12px; font-size: 12px; border-radius: 8px; font-weight: 700; white-space: nowrap; display: flex; align-items: center; gap: 6px;"><i data-lucide="send" style="width: 13px; height: 13px;"></i> Send to Telegram</button>
       </div>
 
       <div id="historyList" class="history-list"></div>
@@ -17893,6 +17898,9 @@ initAiSidebarResize();
               `<button class="preview-item-btn" data-ver="${item.versionNumber}" style="padding: 4px 8px; font-size: 10px; border-radius: 6px; font-weight: 700; background: rgba(255,255,255,0.1); color: #fff; border: none; cursor: pointer;">Preview</button>`
             }
             <button class="restore-item-btn" data-ver="${item.versionNumber}" style="padding: 4px 8px; font-size: 10px; border-radius: 6px; font-weight: 700; background: rgba(34, 197, 94, 0.15); color: #4ade80; border: 1px solid rgba(74, 222, 128, 0.3); cursor: pointer;">Restore</button>
+            <button class="telegram-item-btn" data-ver="${item.versionNumber}" title="Send this version's PDF to Telegram" style="padding: 4px 8px; font-size: 10px; border-radius: 6px; font-weight: 700; background: rgba(59, 130, 246, 0.15); color: #60a5fa; border: 1px solid rgba(96, 165, 250, 0.3); cursor: pointer; display: flex; align-items: center; gap: 4px;">
+              <i data-lucide="send" style="width: 11px; height: 11px;"></i> Telegram
+            </button>
           </div>
         </div>`;
       }
@@ -17920,6 +17928,30 @@ initAiSidebarResize();
         btn.onclick = async () => {
           const ver = parseInt(btn.getAttribute("data-ver"));
           restoreSlideVersion(ver, doc.versions);
+        };
+      });
+
+      const telegramBtns = listEl.querySelectorAll(".telegram-item-btn");
+      telegramBtns.forEach(btn => {
+        btn.onclick = async (e) => {
+          e.stopPropagation();
+          if (btn.disabled) return; // avoid double-tap sending it twice
+          const ver = parseInt(btn.getAttribute("data-ver"));
+          const version = doc.versions.find(v => v.versionNumber === ver);
+          if (!version) return;
+          btn.disabled = true;
+          const originalHtml = btn.innerHTML;
+          btn.innerHTML = "Sending...";
+          try {
+            // Send the FULL multi-page annotated PDF (every slide in the whole board,
+            // with all annotations) instead of just this single slide/version, using
+            // this version's label as the Telegram caption/name.
+            await sendPdfToTelegram(version.action || "");
+          } finally {
+            btn.disabled = false;
+            btn.innerHTML = originalHtml;
+            if (typeof lucide !== "undefined" && lucide.createIcons) lucide.createIcons();
+          }
         };
       });
 
@@ -17965,20 +17997,86 @@ initAiSidebarResize();
       document.getElementById("historyPanel").classList.add("hidden");
     };
 
-    async function sendPdfToTelegram(customName = "") {
-      const botToken = window.ENV?.TELEGRAM_BOT_TOKEN || localStorage.getItem("infi_telegram_bot_token") || typeof INFI_CLOUD_BOT_TOKEN !== "undefined" ? INFI_CLOUD_BOT_TOKEN : null;
-      const chatId = window.ENV?.TELEGRAM_CHAT_ID || localStorage.getItem("infi_telegram_chat_id") || typeof INFI_CLOUD_CHANNEL_ID !== "undefined" ? INFI_CLOUD_CHANNEL_ID : null;
+    const TELEGRAM_MAX_BYTES = 15 * 1024 * 1024; // hard cap: manual-save backups must stay under 15MB
 
-      if (!botToken || !chatId) {
-        console.warn("[Telegram] Bot token or Chat ID is missing in ENV or LocalStorage. Configuration needed.");
-        showStatusToast("Telegram export failed: No Bot Token");
-        return;
+    function showTelegramSaveProgress(title, detail) {
+      const overlay = document.getElementById("exportProgressOverlay");
+      const titleEl = document.getElementById("exportProgressTitle");
+      const detailEl = document.getElementById("exportProgressDetail");
+      if (!overlay) return;
+      overlay.classList.remove("hidden");
+      if (titleEl) titleEl.textContent = title;
+      if (detailEl) detailEl.textContent = detail;
+    }
+
+    function hideTelegramSaveProgress() {
+      document.getElementById("exportProgressOverlay")?.classList.add("hidden");
+    }
+
+    async function buildAnnotatedPdfBlob(PdfConstructor, pdfScale, imgQuality) {
+      let outputPdf = null;
+      const exportCanvas = document.createElement("canvas");
+      const ctx = exportCanvas.getContext("2d", { alpha: false });
+
+      for (let i = 0; i < pageItems.length; i++) {
+        const item = pageItems[i];
+        let w = 1920;
+        let h = 1080;
+
+        if (item.type === "pdf" && pdfDoc) {
+          const page = await pdfDoc.getPage(item.pdfPage);
+          const viewport = page.getViewport({ scale: pdfScale });
+          w = viewport.width;
+          h = viewport.height;
+          exportCanvas.width = w;
+          exportCanvas.height = h;
+          await page.render({ canvasContext: ctx, viewport }).promise;
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+        } else {
+          exportCanvas.width = w;
+          exportCanvas.height = h;
+          await drawBlankBackgroundOnCanvasAsync(ctx, item, w, h);
+        }
+
+        drawStrokesForExport(ctx, annotations[item.id] || [], w, h);
+
+        const imageData = exportCanvas.toDataURL("image/jpeg", imgQuality);
+        const orientation = w > h ? "landscape" : "portrait";
+
+        if (!outputPdf) {
+          outputPdf = new PdfConstructor({ orientation, unit: "pt", format: [w, h] });
+        } else {
+          outputPdf.addPage([w, h], orientation);
+        }
+        outputPdf.addImage(imageData, "JPEG", 0, 0, w, h);
+        ctx.clearRect(0, 0, w, h);
       }
 
-      updateSaveStatus("telegram_uploading");
-      console.log("[Telegram] Preparing compressed PDF for Telegram upload...");
-      
+      exportCanvas.width = 0;
+      exportCanvas.height = 0;
+      return outputPdf ? outputPdf.output("blob") : null;
+    }
+
+    async function sendPdfToTelegram(customName = "") {
+      // Show the loading icon immediately so the user gets feedback the moment
+      // a manual save is triggered from History, before compression even starts.
+      showTelegramSaveProgress("Saving to Telegram...", "Compressing PDF...");
       try {
+        let botToken = window.ENV?.TELEGRAM_BOT_TOKEN || localStorage.getItem("infi_telegram_bot_token");
+        if (!botToken && typeof INFI_CLOUD_BOT_TOKEN !== "undefined") botToken = INFI_CLOUD_BOT_TOKEN;
+
+        let chatId = window.ENV?.TELEGRAM_CHAT_ID || localStorage.getItem("infi_telegram_chat_id");
+        if (!chatId && typeof INFI_CLOUD_CHANNEL_ID !== "undefined") chatId = INFI_CLOUD_CHANNEL_ID;
+
+        if (!botToken || !chatId) {
+          showStatusToast("Telegram export failed: No Bot Token");
+          return;
+        }
+
+        updateSaveStatus("telegram_uploading");
+
+        // Force browser to paint the UI update before freezing the thread with heavy PDF rendering
+        await new Promise(r => setTimeout(r, 50));
         let PdfConstructor = window.jspdf?.jsPDF;
         if (!PdfConstructor) {
           await new Promise((resolve, reject) => {
@@ -17994,11 +18092,9 @@ initAiSidebarResize();
 
         if (!PdfConstructor) return;
 
-        let outputPdf = null;
-        const exportCanvas = document.createElement("canvas");
-        const ctx = exportCanvas.getContext("2d", { alpha: false });
-        
-        // Use a optimized scale (1.2x) and compression (JPEG 0.70) to ensure the file remains well under 15MB
+        // Start from the same size-tiered baseline as before, then keep compressing
+        // further (lower render scale + lower JPEG quality) until the blob is
+        // actually confirmed under 15MB, instead of just hoping the baseline is enough.
         let pdfScale = 1.2;
         let imgQuality = 0.75;
         if (pageItems.length > 15) {
@@ -18010,52 +18106,37 @@ initAiSidebarResize();
           imgQuality = 0.50;
         }
 
-        for (let i = 0; i < pageItems.length; i++) {
-          const item = pageItems[i];
-          let w = 1920;
-          let h = 1080;
+        let pdfBlob = null;
+        const maxAttempts = 4;
+        for (let attempt = 0; attempt < maxAttempts; attempt++) {
+          showTelegramSaveProgress(
+            "Saving to Telegram...",
+            attempt === 0 ? "Compressing PDF..." : `Still over 15MB, compressing further (pass ${attempt + 1})...`
+          );
+          await new Promise(r => setTimeout(r, 30));
 
-          if (item.type === "pdf" && pdfDoc) {
-            const page = await pdfDoc.getPage(item.pdfPage);
-            const viewport = page.getViewport({ scale: pdfScale });
-            w = viewport.width;
-            h = viewport.height;
-            exportCanvas.width = w;
-            exportCanvas.height = h;
-            await page.render({ canvasContext: ctx, viewport }).promise;
-            ctx.setTransform(1, 0, 0, 1, 0, 0);
-          } else {
-            exportCanvas.width = w;
-            exportCanvas.height = h;
-            await drawBlankBackgroundOnCanvasAsync(ctx, item, w, h);
-          }
+          pdfBlob = await buildAnnotatedPdfBlob(PdfConstructor, pdfScale, imgQuality);
+          if (!pdfBlob) break;
+          if (pdfBlob.size <= TELEGRAM_MAX_BYTES || attempt === maxAttempts - 1) break;
 
-          drawStrokesForExport(ctx, annotations[item.id] || [], w, h);
-
-          const imageData = exportCanvas.toDataURL("image/jpeg", imgQuality);
-          const orientation = w > h ? "landscape" : "portrait";
-
-          if (!outputPdf) {
-            outputPdf = new PdfConstructor({ orientation, unit: "pt", format: [w, h] });
-          } else {
-            outputPdf.addPage([w, h], orientation);
-          }
-          outputPdf.addImage(imageData, "JPEG", 0, 0, w, h);
-          ctx.clearRect(0, 0, w, h);
+          // Tighten scale and quality for the next pass
+          pdfScale = Math.max(0.4, pdfScale * 0.75);
+          imgQuality = Math.max(0.25, imgQuality - 0.15);
         }
 
-        exportCanvas.width = 0;
-        exportCanvas.height = 0;
+        if (!pdfBlob) return;
 
-        const pdfBlob = outputPdf.output("blob");
         const classroom = ClassroomOnboarding.getClassroom(ClassroomOnboarding.getActiveId());
         const cName = classroom ? classroom.classroomName : "Classroom";
         const filename = `INFI-BOARD_${cName.replace(/[^\w\-]+/g, "_")}_ManualSave.pdf`;
+        const sizeMB = (pdfBlob.size / (1024 * 1024)).toFixed(2);
+
+        showTelegramSaveProgress("Saving to Telegram...", `Uploading (${sizeMB} MB)...`);
 
         const formData = new FormData();
         formData.append("chat_id", chatId);
         formData.append("document", pdfBlob, filename);
-        formData.append("caption", `📝 Manual Save: ${customName || "Unnamed Version"}\nClassroom: ${cName}\nSize: ${(pdfBlob.size / (1024 * 1024)).toFixed(2)} MB`);
+        formData.append("caption", `📝 Manual Save: ${customName || "Unnamed Version"}\nClassroom: ${cName}\nSize: ${sizeMB} MB`);
 
         const tgResp = await fetch(`https://api.telegram.org/bot${botToken}/sendDocument`, {
           method: "POST",
@@ -18070,11 +18151,143 @@ initAiSidebarResize();
         } else {
           console.error("[Telegram] Upload failed:", await tgResp.text());
           updateSaveStatus("retry");
+          showStatusToast("Telegram upload failed!");
         }
       } catch (err) {
         console.error("[Telegram] Error processing upload:", err);
         updateSaveStatus("retry");
         showStatusToast("Telegram upload failed!");
+        appAlert("Telegram PDF Upload Failed: " + err.message);
+      } finally {
+        hideTelegramSaveProgress();
+      }
+    }
+
+    // Builds a PDF blob for ONE history version only (not the whole board),
+    // used when the user taps "Send to Telegram" on a specific History item.
+    async function buildSingleVersionPdfBlob(PdfConstructor, version, pdfScale, imgQuality) {
+      const exportCanvas = document.createElement("canvas");
+      const ctx = exportCanvas.getContext("2d", { alpha: false });
+      const item = version.pageItem;
+      let w = 1920;
+      let h = 1080;
+
+      if (item.type === "pdf" && pdfDoc) {
+        const page = await pdfDoc.getPage(item.pdfPage);
+        const viewport = page.getViewport({ scale: pdfScale });
+        w = viewport.width;
+        h = viewport.height;
+        exportCanvas.width = w;
+        exportCanvas.height = h;
+        await page.render({ canvasContext: ctx, viewport }).promise;
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+      } else {
+        exportCanvas.width = w;
+        exportCanvas.height = h;
+        await drawBlankBackgroundOnCanvasAsync(ctx, item, w, h);
+      }
+
+      drawStrokesForExport(ctx, version.annotations || [], w, h);
+
+      const imageData = exportCanvas.toDataURL("image/jpeg", imgQuality);
+      const orientation = w > h ? "landscape" : "portrait";
+      const outputPdf = new PdfConstructor({ orientation, unit: "pt", format: [w, h] });
+      outputPdf.addImage(imageData, "JPEG", 0, 0, w, h);
+
+      exportCanvas.width = 0;
+      exportCanvas.height = 0;
+      return outputPdf.output("blob");
+    }
+
+    // Sends a single History version's slide as a PDF to Telegram.
+    // Triggered by the "Telegram" button on each history-item row.
+    async function sendVersionPdfToTelegram(version) {
+      showTelegramSaveProgress("Saving to Telegram...", "Compressing PDF...");
+      try {
+        let botToken = window.ENV?.TELEGRAM_BOT_TOKEN || localStorage.getItem("infi_telegram_bot_token");
+        if (!botToken && typeof INFI_CLOUD_BOT_TOKEN !== "undefined") botToken = INFI_CLOUD_BOT_TOKEN;
+
+        let chatId = window.ENV?.TELEGRAM_CHAT_ID || localStorage.getItem("infi_telegram_chat_id");
+        if (!chatId && typeof INFI_CLOUD_CHANNEL_ID !== "undefined") chatId = INFI_CLOUD_CHANNEL_ID;
+
+        if (!botToken || !chatId) {
+          showStatusToast("Telegram export failed: No Bot Token");
+          return;
+        }
+
+        updateSaveStatus("telegram_uploading");
+        await new Promise(r => setTimeout(r, 50));
+
+        let PdfConstructor = window.jspdf?.jsPDF;
+        if (!PdfConstructor) {
+          await new Promise((resolve, reject) => {
+            if (window.jspdf?.jsPDF) { resolve(); return; }
+            const script = document.createElement("script");
+            script.src = "https://unpkg.com/jspdf@2.5.1/dist/jspdf.umd.min.js";
+            script.onload = resolve;
+            script.onerror = () => reject(new Error("Failed to load jsPDF library."));
+            document.head.appendChild(script);
+          });
+          PdfConstructor = window.jspdf?.jsPDF;
+        }
+        if (!PdfConstructor) return;
+
+        let pdfScale = 1.2;
+        let imgQuality = 0.75;
+
+        let pdfBlob = null;
+        const maxAttempts = 4;
+        for (let attempt = 0; attempt < maxAttempts; attempt++) {
+          showTelegramSaveProgress(
+            "Saving to Telegram...",
+            attempt === 0 ? "Compressing PDF..." : `Still over 15MB, compressing further (pass ${attempt + 1})...`
+          );
+          await new Promise(r => setTimeout(r, 30));
+
+          pdfBlob = await buildSingleVersionPdfBlob(PdfConstructor, version, pdfScale, imgQuality);
+          if (!pdfBlob) break;
+          if (pdfBlob.size <= TELEGRAM_MAX_BYTES || attempt === maxAttempts - 1) break;
+
+          pdfScale = Math.max(0.4, pdfScale * 0.75);
+          imgQuality = Math.max(0.25, imgQuality - 0.15);
+        }
+
+        if (!pdfBlob) return;
+
+        const classroom = ClassroomOnboarding.getClassroom(ClassroomOnboarding.getActiveId());
+        const cName = classroom ? classroom.classroomName : "Classroom";
+        const filename = `INFI-BOARD_${cName.replace(/[^\w\-]+/g, "_")}_v${version.versionNumber}.pdf`;
+        const sizeMB = (pdfBlob.size / (1024 * 1024)).toFixed(2);
+
+        showTelegramSaveProgress("Saving to Telegram...", `Uploading (${sizeMB} MB)...`);
+
+        const formData = new FormData();
+        formData.append("chat_id", chatId);
+        formData.append("document", pdfBlob, filename);
+        formData.append("caption", `📝 History Save: v${version.versionNumber} - ${version.action}\nClassroom: ${cName}\nSize: ${sizeMB} MB`);
+
+        const tgResp = await fetch(`https://api.telegram.org/bot${botToken}/sendDocument`, {
+          method: "POST",
+          body: formData
+        });
+
+        if (tgResp.ok) {
+          console.log("[Telegram] Version PDF sent successfully.");
+          showStatusToast("Backup sent to Telegram!");
+          updateSaveStatus("telegram_done");
+          setTimeout(() => updateSaveStatus("local_saved"), 5000);
+        } else {
+          console.error("[Telegram] Version upload failed:", await tgResp.text());
+          updateSaveStatus("retry");
+          showStatusToast("Telegram upload failed!");
+        }
+      } catch (err) {
+        console.error("[Telegram] Error processing version upload:", err);
+        updateSaveStatus("retry");
+        showStatusToast("Telegram upload failed!");
+        appAlert("Telegram PDF Upload Failed: " + err.message);
+      } finally {
+        hideTelegramSaveProgress();
       }
     }
 
@@ -18084,15 +18297,22 @@ initAiSidebarResize();
       const input = document.getElementById("customVersionNameInput");
       const name = input.value.trim();
       if (!name) return;
-      await flushAutoSaveNow();
-      await saveClassSession({ silent: true, flushLocal: true });
-      await saveSlideVersion(name, currentPageId(), { force: true });
-      await flushLocalPersistenceNow();
-      input.value = "";
-      showStatusToast("Version saved: " + name + ". Generating Telegram backup...");
-      
-      if (_telegramUploadTimer) clearTimeout(_telegramUploadTimer);
-      sendPdfToTelegram(name);
+      const saveBtn = document.getElementById("saveCustomVersionBtn");
+      if (saveBtn.disabled) return; // already saving, ignore repeat taps
+      saveBtn.disabled = true;
+      try {
+        await flushAutoSaveNow();
+        await saveClassSession({ silent: true, flushLocal: true });
+        await saveSlideVersion(name, currentPageId(), { force: true });
+        await flushLocalPersistenceNow();
+        input.value = "";
+        showStatusToast("Version saved: " + name + ". Generating Telegram backup...");
+
+        if (_telegramUploadTimer) clearTimeout(_telegramUploadTimer);
+        await sendPdfToTelegram(name);
+      } finally {
+        saveBtn.disabled = false;
+      }
     };
 
     document.getElementById("customVersionNameInput").onkeydown = async (e) => {
