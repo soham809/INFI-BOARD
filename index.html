@@ -6775,6 +6775,7 @@ body.perf-mode .poll-result-fill { transition-duration:0.1s!important; }
           <span id="classroomChipText"></span>
         </div>
         
+        <button id="refreshAppBtn" title="Reload App" onclick="caches.keys().then(ks=>Promise.all(ks.map(k=>caches.delete(k)))).then(()=>window.location.reload(true))" style="display: flex; align-items: center; gap: 6px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg> Refresh</button>
         <button id="switchClassroomBtn" title="Switch Classroom">Switch Class</button>
         <button id="clearBtn" class="danger">Clear Slide</button>
         <button id="openBtn" class="nu-upload-btn" aria-label="Open PDF" type="button">
@@ -7004,7 +7005,7 @@ body.perf-mode .poll-result-fill { transition-duration:0.1s!important; }
       <!-- Custom Version Naming Box -->
       <div style="padding: 10px 14px; border-bottom: 1px solid rgba(255,255,255,0.08); display: flex; gap: 8px;">
         <input type="text" id="customVersionNameInput" placeholder="Name current slide..." style="flex: 1; height: 36px; padding: 0 10px; font-size: 12px; border-radius: 8px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.05); color: #fff;" />
-        <button id="saveCustomVersionBtn" class="success" title="Saves this version and sends the FULL multi-page PDF (all slides, with annotations) to Telegram" style="height: 36px; padding: 0 12px; font-size: 12px; border-radius: 8px; font-weight: 700; white-space: nowrap; display: flex; align-items: center; gap: 6px;"><i data-lucide="send" style="width: 13px; height: 13px;"></i> Send to Telegram</button>
+        <button id="saveCustomVersionBtn" class="success" title="Saves this version and sends the FULL multi-page PDF (all slides, with annotations) to INFI-CLOUD" style="height: 36px; padding: 0 12px; font-size: 12px; border-radius: 8px; font-weight: 700; white-space: nowrap; display: flex; align-items: center; gap: 6px;"><i data-lucide="send" style="width: 13px; height: 13px;"></i> Send to INFI-CLOUD</button>
       </div>
 
       <div id="historyList" class="history-list"></div>
@@ -17605,12 +17606,12 @@ initAiSidebarResize();
         text.textContent = lastSavedTime ? "Saved locally - " + lastSavedTime : "Saved locally";
       } else if (state === "telegram_waiting") {
         dot.classList.add("saving");
-        text.textContent = "Telegram Backup: Waiting...";
+        text.textContent = "INFI-CLOUD Backup: Waiting...";
       } else if (state === "telegram_uploading") {
         dot.classList.add("saving");
-        text.textContent = "Telegram Backup: Uploading PDF...";
+        text.textContent = "INFI-CLOUD Backup: Uploading PDF...";
       } else if (state === "telegram_done") {
-        text.textContent = "Telegram Backup: Sent";
+        text.textContent = "INFI-CLOUD Backup: Sent";
       } else if (state === "annotations_saving" || state === "saving" || state === "INFI-CLOUD_syncing") {
         dot.classList.add("saving");
         text.textContent = "Saving...";
@@ -17898,8 +17899,8 @@ initAiSidebarResize();
               `<button class="preview-item-btn" data-ver="${item.versionNumber}" style="padding: 4px 8px; font-size: 10px; border-radius: 6px; font-weight: 700; background: rgba(255,255,255,0.1); color: #fff; border: none; cursor: pointer;">Preview</button>`
             }
             <button class="restore-item-btn" data-ver="${item.versionNumber}" style="padding: 4px 8px; font-size: 10px; border-radius: 6px; font-weight: 700; background: rgba(34, 197, 94, 0.15); color: #4ade80; border: 1px solid rgba(74, 222, 128, 0.3); cursor: pointer;">Restore</button>
-            <button class="telegram-item-btn" data-ver="${item.versionNumber}" title="Send this version's PDF to Telegram" style="padding: 4px 8px; font-size: 10px; border-radius: 6px; font-weight: 700; background: rgba(59, 130, 246, 0.15); color: #60a5fa; border: 1px solid rgba(96, 165, 250, 0.3); cursor: pointer; display: flex; align-items: center; gap: 4px;">
-              <i data-lucide="send" style="width: 11px; height: 11px;"></i> Telegram
+            <button class="telegram-item-btn" data-ver="${item.versionNumber}" title="Send this version's PDF to INFI-CLOUD" style="padding: 4px 8px; font-size: 10px; border-radius: 6px; font-weight: 700; background: rgba(59, 130, 246, 0.15); color: #60a5fa; border: 1px solid rgba(96, 165, 250, 0.3); cursor: pointer; display: flex; align-items: center; gap: 4px;">
+              <i data-lucide="send" style="width: 11px; height: 11px;"></i> INFI-CLOUD
             </button>
           </div>
         </div>`;
@@ -18060,7 +18061,7 @@ initAiSidebarResize();
     async function sendPdfToTelegram(customName = "") {
       // Show the loading icon immediately so the user gets feedback the moment
       // a manual save is triggered from History, before compression even starts.
-      showTelegramSaveProgress("Saving to Telegram...", "Compressing PDF...");
+      showTelegramSaveProgress("Saving to INFI-CLOUD...", "Compressing PDF...");
       try {
         let botToken = window.ENV?.TELEGRAM_BOT_TOKEN || localStorage.getItem("infi_telegram_bot_token");
         if (!botToken && typeof INFI_CLOUD_BOT_TOKEN !== "undefined") botToken = INFI_CLOUD_BOT_TOKEN;
@@ -18069,7 +18070,7 @@ initAiSidebarResize();
         if (!chatId && typeof INFI_CLOUD_CHANNEL_ID !== "undefined") chatId = INFI_CLOUD_CHANNEL_ID;
 
         if (!botToken || !chatId) {
-          showStatusToast("Telegram export failed: No Bot Token");
+          showStatusToast("INFI-CLOUD export failed: No Bot Token");
           return;
         }
 
@@ -18110,7 +18111,7 @@ initAiSidebarResize();
         const maxAttempts = 4;
         for (let attempt = 0; attempt < maxAttempts; attempt++) {
           showTelegramSaveProgress(
-            "Saving to Telegram...",
+            "Saving to INFI-CLOUD...",
             attempt === 0 ? "Compressing PDF..." : `Still over 15MB, compressing further (pass ${attempt + 1})...`
           );
           await new Promise(r => setTimeout(r, 30));
@@ -18131,7 +18132,7 @@ initAiSidebarResize();
         const filename = `INFI-BOARD_${cName.replace(/[^\w\-]+/g, "_")}_ManualSave.pdf`;
         const sizeMB = (pdfBlob.size / (1024 * 1024)).toFixed(2);
 
-        showTelegramSaveProgress("Saving to Telegram...", `Uploading (${sizeMB} MB)...`);
+        showTelegramSaveProgress("Saving to INFI-CLOUD...", `Uploading (${sizeMB} MB)...`);
 
         const formData = new FormData();
         formData.append("chat_id", chatId);
@@ -18145,19 +18146,19 @@ initAiSidebarResize();
 
         if (tgResp.ok) {
           console.log("[Telegram] PDF sent successfully.");
-          showStatusToast("Backup sent to Telegram!");
+          showStatusToast("Backup sent to INFI-CLOUD!");
           updateSaveStatus("telegram_done");
           setTimeout(() => updateSaveStatus("local_saved"), 5000);
         } else {
           console.error("[Telegram] Upload failed:", await tgResp.text());
           updateSaveStatus("retry");
-          showStatusToast("Telegram upload failed!");
+          showStatusToast("INFI-CLOUD upload failed!");
         }
       } catch (err) {
         console.error("[Telegram] Error processing upload:", err);
         updateSaveStatus("retry");
-        showStatusToast("Telegram upload failed!");
-        appAlert("Telegram PDF Upload Failed: " + err.message);
+        showStatusToast("INFI-CLOUD upload failed!");
+        appAlert("INFI-CLOUD PDF Upload Failed: " + err.message);
       } finally {
         hideTelegramSaveProgress();
       }
@@ -18202,7 +18203,7 @@ initAiSidebarResize();
     // Sends a single History version's slide as a PDF to Telegram.
     // Triggered by the "Telegram" button on each history-item row.
     async function sendVersionPdfToTelegram(version) {
-      showTelegramSaveProgress("Saving to Telegram...", "Compressing PDF...");
+      showTelegramSaveProgress("Saving to INFI-CLOUD...", "Compressing PDF...");
       try {
         let botToken = window.ENV?.TELEGRAM_BOT_TOKEN || localStorage.getItem("infi_telegram_bot_token");
         if (!botToken && typeof INFI_CLOUD_BOT_TOKEN !== "undefined") botToken = INFI_CLOUD_BOT_TOKEN;
@@ -18211,7 +18212,7 @@ initAiSidebarResize();
         if (!chatId && typeof INFI_CLOUD_CHANNEL_ID !== "undefined") chatId = INFI_CLOUD_CHANNEL_ID;
 
         if (!botToken || !chatId) {
-          showStatusToast("Telegram export failed: No Bot Token");
+          showStatusToast("INFI-CLOUD export failed: No Bot Token");
           return;
         }
 
@@ -18239,7 +18240,7 @@ initAiSidebarResize();
         const maxAttempts = 4;
         for (let attempt = 0; attempt < maxAttempts; attempt++) {
           showTelegramSaveProgress(
-            "Saving to Telegram...",
+            "Saving to INFI-CLOUD...",
             attempt === 0 ? "Compressing PDF..." : `Still over 15MB, compressing further (pass ${attempt + 1})...`
           );
           await new Promise(r => setTimeout(r, 30));
@@ -18259,7 +18260,7 @@ initAiSidebarResize();
         const filename = `INFI-BOARD_${cName.replace(/[^\w\-]+/g, "_")}_v${version.versionNumber}.pdf`;
         const sizeMB = (pdfBlob.size / (1024 * 1024)).toFixed(2);
 
-        showTelegramSaveProgress("Saving to Telegram...", `Uploading (${sizeMB} MB)...`);
+        showTelegramSaveProgress("Saving to INFI-CLOUD...", `Uploading (${sizeMB} MB)...`);
 
         const formData = new FormData();
         formData.append("chat_id", chatId);
@@ -18273,19 +18274,19 @@ initAiSidebarResize();
 
         if (tgResp.ok) {
           console.log("[Telegram] Version PDF sent successfully.");
-          showStatusToast("Backup sent to Telegram!");
+          showStatusToast("Backup sent to INFI-CLOUD!");
           updateSaveStatus("telegram_done");
           setTimeout(() => updateSaveStatus("local_saved"), 5000);
         } else {
           console.error("[Telegram] Version upload failed:", await tgResp.text());
           updateSaveStatus("retry");
-          showStatusToast("Telegram upload failed!");
+          showStatusToast("INFI-CLOUD upload failed!");
         }
       } catch (err) {
         console.error("[Telegram] Error processing version upload:", err);
         updateSaveStatus("retry");
-        showStatusToast("Telegram upload failed!");
-        appAlert("Telegram PDF Upload Failed: " + err.message);
+        showStatusToast("INFI-CLOUD upload failed!");
+        appAlert("INFI-CLOUD PDF Upload Failed: " + err.message);
       } finally {
         hideTelegramSaveProgress();
       }
@@ -18306,7 +18307,7 @@ initAiSidebarResize();
         await saveSlideVersion(name, currentPageId(), { force: true });
         await flushLocalPersistenceNow();
         input.value = "";
-        showStatusToast("Version saved: " + name + ". Generating Telegram backup...");
+        showStatusToast("Version saved: " + name + ". Generating INFI-CLOUD backup...");
 
         if (_telegramUploadTimer) clearTimeout(_telegramUploadTimer);
         await sendPdfToTelegram(name);
