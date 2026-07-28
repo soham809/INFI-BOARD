@@ -1681,6 +1681,11 @@ body.fullscreen-active .fullscreen-datetime {
       display: block;
     }
 
+    #pdfCanvas {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+    }
     #drawCanvas {
       position: absolute;
       inset: 0;
@@ -3445,8 +3450,6 @@ body.fullscreen-active .fullscreen-datetime {
     .thumb-card canvas,
     .floating-widget {
       will-change: transform;
-      transform: translateZ(0);
-      -webkit-transform: translateZ(0);
     }
     .ai-right-sidebar {
       will-change: transform;
@@ -7927,6 +7930,30 @@ const ClassroomOnboarding = (() => {
     const pdfCtx = pdfCanvas.getContext("2d");
     const drawCtx = drawCanvas.getContext("2d");
 
+    const strokesBaseCanvas = document.createElement("canvas");
+    const strokesBaseCtx = strokesBaseCanvas.getContext("2d", { willReadFrequently: true });
+    let strokesBaseValid = false;
+
+    function updateStrokesBase(rectW = drawCanvas.clientWidth, rectH = drawCanvas.clientHeight) {
+      const dpr = getEffectiveDPR();
+      strokesBaseCanvas.width = Math.floor(rectW * dpr);
+      strokesBaseCanvas.height = Math.floor(rectH * dpr);
+      strokesBaseCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      
+      strokesBaseCtx.clearRect(0, 0, strokesBaseCanvas.width, strokesBaseCanvas.height);
+      
+      if (isPerfMode()) {
+        strokesBaseCtx.shadowBlur = 0;
+        strokesBaseCtx.shadowColor = "transparent";
+      }
+
+      const strokes = pageStrokes();
+      for (const stroke of strokes) {
+        drawStroke(strokesBaseCtx, stroke, rectW, rectH);
+      }
+      strokesBaseValid = true;
+    }
+
     function updateTopDateTime() {
       const now = new Date();
       const timeText = now.toLocaleTimeString("en-IN", {
@@ -10784,6 +10811,7 @@ const ClassroomOnboarding = (() => {
 
       pdfCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
       drawCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      strokesBaseValid = false;
     }
 
     function updatePageInfo() {
@@ -10829,7 +10857,15 @@ const ClassroomOnboarding = (() => {
       drawCtx.clearRect(0, 0, drawCanvas.width, drawCanvas.height);
       drawCtx.restore();
 
-      const strokes = pageStrokes();
+      const dpr = getEffectiveDPR();
+      if (!strokesBaseValid || (!extraStroke && !laserPoint) || strokesBaseCanvas.width !== Math.floor(rectW * dpr)) {
+        updateStrokesBase(rectW, rectH);
+      }
+
+      drawCtx.save();
+      drawCtx.setTransform(1, 0, 0, 1, 0, 0);
+      drawCtx.drawImage(strokesBaseCanvas, 0, 0, strokesBaseCanvas.width, strokesBaseCanvas.height, 0, 0, drawCanvas.width, drawCanvas.height);
+      drawCtx.restore();
 
       // Suppress expensive shadows in performance mode
       if (isPerfMode()) {
@@ -10837,7 +10873,6 @@ const ClassroomOnboarding = (() => {
         drawCtx.shadowColor = "transparent";
       }
 
-      for (const stroke of strokes) drawStroke(drawCtx, stroke, rectW, rectH);
       if (extraStroke) drawStroke(drawCtx, extraStroke, rectW, rectH);
       drawSelectionOverlay(drawCtx, rectW, rectH);
       drawSelectionPath(drawCtx, rectW, rectH);
@@ -14413,7 +14448,13 @@ function drawStroke(ctx, stroke, w, h) {
       if (_thumbObserver || !("IntersectionObserver" in window)) return _thumbObserver;
       _thumbObserver = new IntersectionObserver(entries => {
         for (const entry of entries) {
-          if (entry.isIntersecting) renderThumbnailCard(entry.target);
+          if (entry.isIntersecting) {
+            if (window.requestIdleCallback) {
+              window.requestIdleCallback(() => renderThumbnailCard(entry.target));
+            } else {
+              setTimeout(() => renderThumbnailCard(entry.target), 50);
+            }
+          }
         }
       }, { root: thumbnailSection, rootMargin: "160px 0px", threshold: 0.01 });
       return _thumbObserver;
@@ -17557,6 +17598,14 @@ initAiSidebarResize();
         text.textContent = "Saving locally...";
       } else if (state === "local_saved") {
         text.textContent = lastSavedTime ? "Saved locally - " + lastSavedTime : "Saved locally";
+      } else if (state === "telegram_waiting") {
+        dot.classList.add("saving");
+        text.textContent = "Telegram Backup: Waiting...";
+      } else if (state === "telegram_uploading") {
+        dot.classList.add("saving");
+        text.textContent = "Telegram Backup: Uploading PDF...";
+      } else if (state === "telegram_done") {
+        text.textContent = "Telegram Backup: Sent";
       } else if (state === "annotations_saving" || state === "saving" || state === "INFI-CLOUD_syncing") {
         dot.classList.add("saving");
         text.textContent = "Saving...";
@@ -17917,14 +17966,16 @@ initAiSidebarResize();
     };
 
     async function sendPdfToTelegram(customName = "") {
-      const botToken = window.ENV?.TELEGRAM_BOT_TOKEN;
-      const chatId = window.ENV?.TELEGRAM_CHAT_ID;
+      const botToken = window.ENV?.TELEGRAM_BOT_TOKEN || localStorage.getItem("infi_telegram_bot_token") || typeof INFI_CLOUD_BOT_TOKEN !== "undefined" ? INFI_CLOUD_BOT_TOKEN : null;
+      const chatId = window.ENV?.TELEGRAM_CHAT_ID || localStorage.getItem("infi_telegram_chat_id") || typeof INFI_CLOUD_CHANNEL_ID !== "undefined" ? INFI_CLOUD_CHANNEL_ID : null;
 
       if (!botToken || !chatId) {
-        console.warn("[Telegram] Bot token or Chat ID is missing in ENV. Configuration needed in env.js");
+        console.warn("[Telegram] Bot token or Chat ID is missing in ENV or LocalStorage. Configuration needed.");
+        showStatusToast("Telegram export failed: No Bot Token");
         return;
       }
 
+      updateSaveStatus("telegram_uploading");
       console.log("[Telegram] Preparing compressed PDF for Telegram upload...");
       
       try {
@@ -17948,7 +17999,16 @@ initAiSidebarResize();
         const ctx = exportCanvas.getContext("2d", { alpha: false });
         
         // Use a optimized scale (1.2x) and compression (JPEG 0.70) to ensure the file remains well under 15MB
-        const pdfScale = 1.2;
+        let pdfScale = 1.2;
+        let imgQuality = 0.75;
+        if (pageItems.length > 15) {
+          pdfScale = 1.0;
+          imgQuality = 0.65;
+        }
+        if (pageItems.length > 35) {
+          pdfScale = 0.75;
+          imgQuality = 0.50;
+        }
 
         for (let i = 0; i < pageItems.length; i++) {
           const item = pageItems[i];
@@ -17972,7 +18032,7 @@ initAiSidebarResize();
 
           drawStrokesForExport(ctx, annotations[item.id] || [], w, h);
 
-          const imageData = exportCanvas.toDataURL("image/jpeg", 0.70);
+          const imageData = exportCanvas.toDataURL("image/jpeg", imgQuality);
           const orientation = w > h ? "landscape" : "portrait";
 
           if (!outputPdf) {
@@ -18005,13 +18065,20 @@ initAiSidebarResize();
         if (tgResp.ok) {
           console.log("[Telegram] PDF sent successfully.");
           showStatusToast("Backup sent to Telegram!");
+          updateSaveStatus("telegram_done");
+          setTimeout(() => updateSaveStatus("local_saved"), 5000);
         } else {
           console.error("[Telegram] Upload failed:", await tgResp.text());
+          updateSaveStatus("retry");
         }
       } catch (err) {
         console.error("[Telegram] Error processing upload:", err);
+        updateSaveStatus("retry");
+        showStatusToast("Telegram upload failed!");
       }
     }
+
+    let _telegramUploadTimer = null;
 
     document.getElementById("saveCustomVersionBtn").onclick = async () => {
       const input = document.getElementById("customVersionNameInput");
@@ -18022,9 +18089,9 @@ initAiSidebarResize();
       await saveSlideVersion(name, currentPageId(), { force: true });
       await flushLocalPersistenceNow();
       input.value = "";
-      showStatusToast("Version saved: " + name);
+      showStatusToast("Version saved: " + name + ". Generating Telegram backup...");
       
-      // Upload PDF backup to Telegram in background
+      if (_telegramUploadTimer) clearTimeout(_telegramUploadTimer);
       sendPdfToTelegram(name);
     };
 
