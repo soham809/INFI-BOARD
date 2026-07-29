@@ -1,31 +1,37 @@
 // INFI-BOARD Service Worker - Optimized Cache Eviction & Offline Support
-const CACHE_NAME = 'infi-board-v3';
-const CDN_CACHE = 'infi-board-cdn-v2';
-const MAX_CDN_ITEMS = 40; // Storage limit for CDN cache to prevent bloat on 2GB/4GB Android devices
+const CACHE_NAME = 'infi-board-v4';
+const CDN_CACHE = 'infi-cdn-cache-v1';
+const MAX_CDN_ITEMS = 50; // Storage limit for CDN cache to prevent bloat on 2GB/4GB Android devices
 
-const STATIC_ASSETS = [
-  './',
-  './index.html',
-  './AI.html',
-  './env.js',
-  'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,700;0,900;1,700&display=swap',
+const PRECACHE_ASSETS = [
+  '/',
+  '/index.html',
+  '/ai.html',
+  '/env.js',
+  '/css/performance.css',
+  '/css/app.css',
+  '/css/onboarding.css',
+  '/css/animations.css',
+  '/js/app.js',
+  'https://i.ibb.co/BV19TXLZ/fcad1795-a6a5-4c3e-92af-e678f47ef903.png'
 ];
 
-// Helper: Trim cache size to prevent storage quota exhaustion
+// Helper to limit cache size
 async function trimCache(cacheName, maxItems) {
   const cache = await caches.open(cacheName);
   const keys = await cache.keys();
   if (keys.length > maxItems) {
     await cache.delete(keys[0]);
-    return trimCache(cacheName, maxItems);
+    trimCache(cacheName, maxItems);
   }
 }
 
 self.addEventListener('install', (event) => {
+  // Pre-cache essential assets in background
   event.waitUntil(
     caches.open(CACHE_NAME).then(cache => {
-      return cache.addAll(STATIC_ASSETS.filter(u => !u.startsWith('http')));
-    }).catch(() => {})
+      return cache.addAll(PRECACHE_ASSETS);
+    })
   );
   self.skipWaiting();
 });
@@ -65,15 +71,18 @@ self.addEventListener('fetch', (event) => {
   // App shell: stale-while-revalidate for local assets
   if (url.origin === self.location.origin) {
     event.respondWith(
-      caches.match(event.request).then(cached =>
-        cached || fetch(event.request).then(response => {
+      caches.match(event.request).then(cached => {
+        const fetchPromise = fetch(event.request).then(response => {
           if (response.ok) {
             const clone = response.clone();
             caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone));
           }
           return response;
-        })
-      )
+        }).catch(err => {
+          if (!cached) throw err;
+        });
+        return cached || fetchPromise;
+      })
     );
   }
 });
