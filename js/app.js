@@ -713,11 +713,16 @@ const ClassroomOnboarding = (() => {
 
     function updateStrokesBase(rectW = drawCanvas.clientWidth, rectH = drawCanvas.clientHeight) {
       const dpr = getEffectiveDPR();
-      strokesBaseCanvas.width = Math.floor(rectW * dpr);
-      strokesBaseCanvas.height = Math.floor(rectH * dpr);
+      const targetW = Math.floor(rectW * dpr);
+      const targetH = Math.floor(rectH * dpr);
+
+      // Only resize canvas if dimensions actually changed (prevents GPU texture destruction & flicker)
+      if (strokesBaseCanvas.width !== targetW || strokesBaseCanvas.height !== targetH) {
+        strokesBaseCanvas.width = targetW;
+        strokesBaseCanvas.height = targetH;
+      }
       strokesBaseCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      
-      strokesBaseCtx.clearRect(0, 0, strokesBaseCanvas.width, strokesBaseCanvas.height);
+      strokesBaseCtx.clearRect(0, 0, rectW, rectH);
       
       if (isPerfMode()) {
         strokesBaseCtx.shadowBlur = 0;
