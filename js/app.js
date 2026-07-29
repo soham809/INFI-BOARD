@@ -802,6 +802,7 @@ const ClassroomOnboarding = (() => {
     let laserTrailRafId = null;
     let lastBoardBackground = "default";
     let zoom = 1;
+    let isZoomLocked = false;
 
     // Zoom range limits. In fullscreen ("teaching") mode the page is only
     // allowed to zoom out 10% (down to 0.9) and zoom in 60% (up to 1.6),
@@ -4781,6 +4782,7 @@ function drawStroke(ctx, stroke, w, h) {
     }
 
     function beginPinchZoomIfReady() {
+      if (isZoomLocked) return false;
       const touches = touchPointers();
       if (touches.length < 2) return false;
       const distance = pointerDistance(touches[0], touches[1]);
@@ -5382,6 +5384,10 @@ function drawStroke(ctx, stroke, w, h) {
 
     viewer.addEventListener("wheel", (event) => {
       if (!event.ctrlKey) return; // plain scroll — leave untouched
+      if (isZoomLocked) {
+        event.preventDefault();
+        return;
+      }
       if (!currentItem()) return;
       event.preventDefault();
 
@@ -9757,16 +9763,30 @@ Required JSON format:
     document.getElementById("removeAllSlidesBtn").onclick = () => deleteAllSlides();
 
     document.getElementById("zoomInBtn").onclick = async () => {
+      if (isZoomLocked) return;
       const focal = getZoomFocalPoint();
       zoom = clampZoom(zoom + 0.15);
       await zoomAtClientPoint(focal.x, focal.y);
     };
 
     document.getElementById("zoomOutBtn").onclick = async () => {
+      if (isZoomLocked) return;
       const focal = getZoomFocalPoint();
       zoom = clampZoom(zoom - 0.15);
       await zoomAtClientPoint(focal.x, focal.y);
     };
+
+    const zoomLockBtn = document.getElementById("zoomLockBtn");
+    if (zoomLockBtn) {
+      zoomLockBtn.onclick = () => {
+        isZoomLocked = !isZoomLocked;
+        if (isZoomLocked) {
+          zoomLockBtn.classList.add("active");
+        } else {
+          zoomLockBtn.classList.remove("active");
+        }
+      };
+    }
 
     document.getElementById("fitScreenBtn").onclick = async () => {
       fitMode = "screen";
