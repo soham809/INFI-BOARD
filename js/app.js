@@ -4738,6 +4738,7 @@ function drawStroke(ctx, stroke, w, h) {
       pageStrokes().push(stroke);
       pageHistory().push({ type: "add", stroke });
       redoHistory[currentPageId()] = [];
+      strokesBaseValid = false;
       autoSaveLight(label);
       renderThumbnailsSoon();
     }
@@ -5418,6 +5419,8 @@ function drawStroke(ctx, stroke, w, h) {
     }
 
     function finishEraserSession() {
+      strokesBaseValid = false;
+
       if (!eraserSession) return;
       const session = eraserSession;
       eraserSession = null;
@@ -5900,6 +5903,7 @@ function drawStroke(ctx, stroke, w, h) {
     function deleteSelectedObjects() {
       const ids = new Set(selectedObjectIds);
       if (!ids.size) return;
+      strokesBaseValid = false;
       const strokes = pageStrokes();
       const removed = [];
       for (let i = strokes.length - 1; i >= 0; i--) {
@@ -6561,6 +6565,8 @@ function drawStroke(ctx, stroke, w, h) {
     }
 
     function undo() {
+      strokesBaseValid = false;
+
       const pageId = currentPageId();
       const h = pageHistory(pageId).pop();
       if (!h) return;
@@ -6609,6 +6615,8 @@ function drawStroke(ctx, stroke, w, h) {
     }
 
     function redo() {
+      strokesBaseValid = false;
+
       const pageId = currentPageId();
       const h = pageRedo(pageId).pop();
       if (!h) return;
