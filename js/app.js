@@ -3687,7 +3687,9 @@ const ClassroomOnboarding = (() => {
 
       drawCtx.save();
       drawCtx.setTransform(1, 0, 0, 1, 0, 0);
-      // Dual Canvas Architecture: strokesBaseCanvas is in DOM directly behind drawCanvas (no blit needed)
+      if (strokesBaseCanvas && strokesBaseCanvas.width > 0 && strokesBaseCanvas.height > 0) {
+        drawCtx.drawImage(strokesBaseCanvas, 0, 0, strokesBaseCanvas.width, strokesBaseCanvas.height, 0, 0, drawCanvas.width, drawCanvas.height);
+      }
       drawCtx.restore();
 
       // Suppress expensive shadows in performance mode
