@@ -8295,26 +8295,30 @@ function drawStroke(ctx, stroke, w, h) {
         if (typeof textEditor.commit === "function") textEditor.commit();
         if (textEditor) textEditor.remove();
       }
-      textEditor = document.createElement("textarea");
-      textEditor.className = "text-editor";
-      textEditor.value = textSettings.text;
-      textEditor.style.left = point.x * drawCanvas.clientWidth + "px";
-      textEditor.style.top = point.y * drawCanvas.clientHeight + "px";
-      textEditor.style.fontSize = textSettings.size + "px";
-      textEditor.style.color = textSettings.color;
-      textEditor.style.fontWeight = textSettings.bold ? "900" : "700";
-      textEditor.style.fontStyle = textSettings.italic ? "italic" : "normal";
-      stage.appendChild(textEditor);
-      textEditor.focus();
-      textEditor.select();
-      textEditor.addEventListener("pointerdown", event => event.stopPropagation());
-      textEditor.addEventListener("keydown", event => {
-        if (event.ctrlKey && event.key === "Enter") textEditor.blur();
+      
+      const editor = document.createElement("textarea");
+      textEditor = editor;
+      
+      editor.className = "text-editor";
+      editor.value = textSettings.text;
+      editor.style.left = point.x * drawCanvas.clientWidth + "px";
+      editor.style.top = point.y * drawCanvas.clientHeight + "px";
+      editor.style.fontSize = textSettings.size + "px";
+      editor.style.color = textSettings.color;
+      editor.style.fontWeight = textSettings.bold ? "900" : "700";
+      editor.style.fontStyle = textSettings.italic ? "italic" : "normal";
+      stage.appendChild(editor);
+      editor.focus();
+      editor.select();
+      
+      editor.addEventListener("pointerdown", event => event.stopPropagation());
+      editor.addEventListener("keydown", event => {
+        if (event.ctrlKey && event.key === "Enter") editor.blur();
       });
 
-      textEditor.commit = () => {
-        if (!textEditor) return;
-        const text = textEditor.value.trim();
+      editor.commit = () => {
+        if (!editor.parentElement) return; // already removed
+        const text = editor.value.trim();
         if (text) {
           pushAnnotation({
             id: createId("text"),
@@ -8329,14 +8333,14 @@ function drawStroke(ctx, stroke, w, h) {
             opacity: 1
           });
         }
-        textEditor.remove();
-        textEditor = null;
+        editor.remove();
+        if (textEditor === editor) textEditor = null;
         drawAnnotations();
       };
 
-      textEditor.addEventListener("blur", () => {
-        if (textEditor && typeof textEditor.commit === "function") {
-          textEditor.commit();
+      editor.addEventListener("blur", () => {
+        if (typeof editor.commit === "function") {
+          editor.commit();
         }
       }, { once: true });
     }
