@@ -5930,3 +5930,19 @@ body.perf-mode .poll-result-fill { transition-duration:0.1s!important; }
 }
 
 
+
+
+/* Optimization for low RAM / Helio CPUs */
+body.is-low-spec * {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  transition: none !important;
+}
+body.is-low-spec .dock,
+body.is-low-spec .toolbar,
+body.is-low-spec #floatingSettingsPanel {
+  background: #1e1e24 !important;
+  border: 1px solid #333 !important;
+}

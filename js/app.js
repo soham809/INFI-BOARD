@@ -649,19 +649,26 @@ const ClassroomOnboarding = (() => {
       const autoEnable = stored === null ? isAndroidWebView() : stored === "true";
       setPerfMode(autoEnable, true);
 
+      // Disable heavy CSS for low-end Mediatek / 4GB devices globally
+      const isLowRAM = (navigator.deviceMemory || 4) <= 4;
+      if (isLowRAM) {
+        document.body.classList.add("is-low-spec");
+      }
+
       // Wire up the toggle in settings panel
       const toggle = document.getElementById("perfModeToggle");
       if (toggle) {
         toggle.addEventListener("change", () => {
           setPerfMode(toggle.checked);
-          setStatus(toggle.checked ? "âš¡ Performance Mode ON" : "Performance Mode OFF");
+          setStatus(toggle.checked ? "⚡ Performance Mode ON" : "Performance Mode OFF");
         });
       }
     }
 
     // Cap DPR for PDF rendering based on perf mode
     function getEffectiveDPR() {
-      if (isPerfMode()) return 1;
+      const isLowRAM = (navigator.deviceMemory || 4) <= 4;
+      if (isPerfMode() || isLowRAM) return 1;
       return Math.min(window.devicePixelRatio || 1, 2);
     }
 
@@ -1707,7 +1714,7 @@ const ClassroomOnboarding = (() => {
       return "INFI-CLOUD save failed. Check bot token, channel ID, bot admin permission, or internet.";
     }
 
-    async function infiCloudDirectRequest(method, options = {}) {
+    async function infiCloudDirectRequest(method, options = {}, retries = 3) {
       if (!infiCloudDirectConfigured()) {
         const error = new Error("INFI-CLOUD bot token is not configured");
         error.code = "API_NOT_CONFIGURED";
@@ -1718,15 +1725,25 @@ const ClassroomOnboarding = (() => {
         error.code = "OFFLINE";
         throw error;
       }
-      const response = await fetch(infiCloudBotEndpoint(method), options);
-      const result = await response.json().catch(() => null);
-      if (!response.ok || !result || result.ok === false) {
+      let lastError;
+      for (let i = 0; i < retries; i++) {
+        const response = await fetch(infiCloudBotEndpoint(method), options);
+        const result = await response.json().catch(() => null);
+        if (response.ok && result && result.ok !== false) {
+          return result.result;
+        }
+        if (response.status === 429) {
+          const waitTime = (result?.parameters?.retry_after || 1.5) * 1000;
+          await new Promise(r => setTimeout(r, waitTime));
+          lastError = new Error(result?.description || "Too Many Requests");
+          continue; // retry
+        }
         const error = new Error(result?.description || ("INFI-CLOUD request failed: " + response.status));
         error.code = "INFI-CLOUD_FAILED";
         error.infiCloudResult = result;
         throw error;
       }
-      return result.result;
+      throw lastError || new Error("INFI-CLOUD request failed after retries");
     }
 
     async function infiCloudSendMessage(text) {
@@ -1812,6 +1829,10 @@ const ClassroomOnboarding = (() => {
       const chunks = splitInfiCloudText(compact);
       const sent = [];
       for (let i = 0; i < chunks.length; i++) {
+        if (i > 0) {
+          // Telegram Bot API limit: 1 msg/sec per chat
+          await new Promise(r => setTimeout(r, 1200));
+        }
         const chunkEnvelope = {
           appName: "INFI-BOARD",
           type: payload.type || "annotations",
@@ -3223,7 +3244,8 @@ const ClassroomOnboarding = (() => {
     const _pdfLoadedPageObjects = new Map(); // Store PDF.js page handles for page.cleanup()
 
     function _pdfCacheLimit() {
-      return 3; // Strict 3-page virtual window (Current - 1, Current, Current + 1)
+      const isLowRAM = (navigator.deviceMemory || 4) <= 4;
+      return isLowRAM ? 2 : 3; // Strict 2-page limit on 4GB devices to prevent OOM
     }
 
     function _virtualizePdfCache(currentIndex) {
@@ -6670,7 +6692,8 @@ function drawStroke(ctx, stroke, w, h) {
       if (typeof updateSaveStatus === "function") updateSaveStatus("annotations_saving");
       clearTimeout(autoSaveTimer);
       // Use longer autosave debounce in performance mode to reduce IndexedDB write frequency
-      const delay = isPerfMode() ? 5000 : 2500;  // Perf: longer debounce = fewer IndexedDB writes
+      const isLowRAM = (navigator.deviceMemory || 4) <= 4;
+      const delay = isPerfMode() || isLowRAM ? 8000 : 2500;  // Perf: longer debounce = fewer IndexedDB writes
       autoSaveTimer = setTimeout(() => {
         // Perf: use idle callback if available to avoid blocking main thread
         if (typeof requestIdleCallback !== 'undefined') {
