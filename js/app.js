@@ -8291,7 +8291,10 @@ function drawStroke(ctx, stroke, w, h) {
     }
 
     function openTextEditor(point) {
-      if (textEditor) textEditor.remove();
+      if (textEditor) {
+        if (typeof textEditor.commit === "function") textEditor.commit();
+        if (textEditor) textEditor.remove();
+      }
       textEditor = document.createElement("textarea");
       textEditor.className = "text-editor";
       textEditor.value = textSettings.text;
@@ -8308,7 +8311,9 @@ function drawStroke(ctx, stroke, w, h) {
       textEditor.addEventListener("keydown", event => {
         if (event.ctrlKey && event.key === "Enter") textEditor.blur();
       });
-      textEditor.addEventListener("blur", () => {
+
+      textEditor.commit = () => {
+        if (!textEditor) return;
         const text = textEditor.value.trim();
         if (text) {
           pushAnnotation({
@@ -8327,6 +8332,12 @@ function drawStroke(ctx, stroke, w, h) {
         textEditor.remove();
         textEditor = null;
         drawAnnotations();
+      };
+
+      textEditor.addEventListener("blur", () => {
+        if (textEditor && typeof textEditor.commit === "function") {
+          textEditor.commit();
+        }
       }, { once: true });
     }
 
