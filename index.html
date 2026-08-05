@@ -180,6 +180,7 @@
         
         <button id="refreshAppBtn" title="Reload App" onclick="caches.keys().then(ks=>Promise.all(ks.map(k=>caches.delete(k)))).then(()=>window.location.reload(true))" style="display: flex; align-items: center; gap: 6px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg> Refresh</button>
         <button id="switchClassroomBtn" title="Switch Classroom">Switch Class</button>
+        <button id="clearLocalDataBtn" class="danger" title="Clear all local sessions, cached PDFs, and history in IndexedDB">Clear Local Data</button>
         <button id="clearBtn" class="danger">Clear Slide</button>
         <button id="openBtn" class="nu-upload-btn" aria-label="Open PDF" type="button">
           <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="20" height="20" stroke-linejoin="round" stroke-linecap="round" stroke-width="2" viewBox="0 0 24 24" stroke="currentColor" fill="none">
@@ -337,7 +338,10 @@
               <input type="checkbox" id="fingerWrite" checked style="width:18px;height:18px;accent-color:#2563eb;cursor:pointer;" />
               Allow Finger Writing
             </label>
-
+            <button type="button" id="sidebarClearLocalDataBtn" style="margin-top: 4px; width: 100%; padding: 10px 12px; border-radius: 10px; background: linear-gradient(135deg, rgba(239, 68, 68, 0.2), rgba(185, 28, 28, 0.3)); border: 1px solid rgba(248, 113, 113, 0.4); color: #fecaca; font-weight: 700; font-size: 13px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: all 0.2s ease;">
+              <i data-lucide="trash-2" style="width: 16px; height: 16px;"></i>
+              <span>Clear All Local Data</span>
+            </button>
           </div>
         </section>
 

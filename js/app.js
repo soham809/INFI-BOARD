@@ -2035,6 +2035,277 @@ const ClassroomOnboarding = (() => {
       lastSavedAt: 0
     };
 
+    // =============================================
+    // STORAGE CLEANUP ENGINE — prevents APK bloat
+    // =============================================
+
+    const MAX_SESSIONS_PER_CLASSROOM = 5;
+    const SESSION_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
+
+    /**
+     * Estimate total IndexedDB + localStorage usage in bytes.
+     * Returns { bytes, formatted }.
+     */
+    async function estimateStorageUsage() {
+      let bytes = 0;
+      try {
+        if (navigator.storage && navigator.storage.estimate) {
+          const est = await navigator.storage.estimate();
+          bytes = (est.usage || 0);
+        }
+      } catch {}
+      return {
+        bytes,
+        formatted: bytes > 0
+          ? (bytes > 1024 * 1024
+              ? (bytes / (1024 * 1024)).toFixed(1) + " MB"
+              : (bytes / 1024).toFixed(1) + " KB")
+          : "unknown"
+      };
+    }
+
+    /**
+     * Delete sessions beyond MAX_SESSIONS_PER_CLASSROOM and older than SESSION_MAX_AGE_MS.
+     * Keeps the most recent sessions per classroom.
+     */
+    async function cleanupOldSessions() {
+      try {
+        const sessions = remoteState.sessions;
+        if (!sessions || !sessions.size) return { deleted: 0 };
+
+        // Group sessions by classroomId
+        const byClassroom = new Map();
+        for (const [id, session] of sessions.entries()) {
+          const cid = session.classroomId || "_none_";
+          if (!byClassroom.has(cid)) byClassroom.set(cid, []);
+          byClassroom.get(cid).push({ id, session });
+        }
+
+        const toDelete = [];
+        for (const [cid, list] of byClassroom.entries()) {
+          // Sort by updatedAt descending, newest first
+          list.sort((a, b) => (b.session.updatedAt || 0) - (a.session.updatedAt || 0));
+          list.forEach(({ id, session }, idx) => {
+            const isOld = (Date.now() - (session.updatedAt || 0)) > SESSION_MAX_AGE_MS;
+            const isExcess = idx >= MAX_SESSIONS_PER_CLASSROOM;
+            const isProtected = id === sessionId || id === localPersistenceMeta.lastSessionId;
+            if ((isOld || isExcess) && !isProtected) {
+              toDelete.push(id);
+            }
+          });
+        }
+
+        for (const id of toDelete) {
+          sessions.delete(id);
+          // Also remove from IndexedDB if open
+          try {
+            await idbDelete("sessions", id);
+          } catch {}
+          // Remove from localStorage fallback if used
+          try {
+            const fallback = readLocalFallbackStore();
+            if (Array.isArray(fallback.sessions)) {
+              fallback.sessions = fallback.sessions.filter(item => item && item.id !== id);
+              writeLocalFallbackStore(fallback);
+            }
+          } catch {}
+          // Remove the session from pending saves so we don't re-persist it
+          pendingLocalSessions.delete(id);
+        }
+
+        return { deleted: toDelete.length };
+      } catch (err) {
+        console.warn("INFI-BOARD: session cleanup failed", err);
+        return { deleted: 0 };
+      }
+    }
+
+    /**
+     * Delete PDF files in IndexedDB that are no longer referenced by any session.
+     */
+    async function cleanupOrphanedFiles() {
+      try {
+        const sessions = remoteState.sessions;
+        const referencedKeys = new Set();
+
+        for (const session of sessions.values()) {
+          if (session.pdfLocalFileKey) referencedKeys.add(session.pdfLocalFileKey);
+        }
+
+        // Always include the currently active PDF key
+        if (currentPdfLocalFileKey) referencedKeys.add(currentPdfLocalFileKey);
+
+        let deleted = 0;
+        try {
+          const db = await openLocalDb();
+          if (db && db.objectStoreNames.contains("files")) {
+            const tx = db.transaction("files", "readwrite");
+            const store = tx.objectStore("files");
+            const keys = await new Promise((resolve, reject) => {
+              const req = store.getAllKeys();
+              req.onsuccess = () => resolve(req.result);
+              req.onerror = () => reject(req.error);
+            });
+            for (const key of keys) {
+              if (!referencedKeys.has(key)) {
+                await new Promise((resolve, reject) => {
+                  const del = store.delete(key);
+                  del.onsuccess = () => resolve();
+                  del.onerror = () => reject(del.error);
+                });
+                deleted++;
+              }
+            }
+          }
+        } catch (dbErr) {
+          console.warn("INFI-BOARD: IndexedDB file cleanup failed, trying fallback", dbErr);
+          // Fallback: clear localStorage fallback files
+          try {
+            const fallback = readLocalFallbackStore();
+            if (Array.isArray(fallback.files)) {
+              fallback.files = fallback.files.filter(item => item && item.id && referencedKeys.has(item.id));
+              writeLocalFallbackStore(fallback);
+            }
+          } catch {}
+        }
+
+        return { deleted };
+      } catch (err) {
+        console.warn("INFI-BOARD: orphaned file cleanup failed", err);
+        return { deleted: 0 };
+      }
+    }
+
+    /**
+     * Delete slide history records from IndexedDB if their session/slide no longer exists.
+     */
+    async function cleanupOrphanedHistory() {
+      try {
+        const sessions = remoteState.sessions;
+        const validPageIds = new Set();
+        for (const session of sessions.values()) {
+          for (const p of (session.pageItems || [])) {
+            if (p && p.id) validPageIds.add(p.id);
+          }
+        }
+        for (const p of (pageItems || [])) {
+          if (p && p.id) validPageIds.add(p.id);
+        }
+        if (validPageIds.size === 0 && !remoteState.history.size) return { deleted: 0 };
+
+        let deleted = 0;
+        const history = remoteState.history;
+        for (const [key, doc] of history.entries()) {
+          if (doc && doc.pageId && !validPageIds.has(doc.pageId)) {
+            history.delete(key);
+            pendingLocalHistory.delete(key);
+            try { await idbDelete("history", key); } catch {}
+            deleted++;
+          }
+        }
+        return { deleted };
+      } catch (err) {
+        console.warn("INFI-BOARD: orphaned history cleanup failed", err);
+        return { deleted: 0 };
+      }
+    }
+
+    /**
+     * Cap history versions per page to historyVersionLimit().
+     */
+    async function cleanupHistoryLimits() {
+      const limit = historyVersionLimit();
+      const history = remoteState.history;
+      let pruned = 0;
+
+      for (const [key, doc] of history.entries()) {
+        if (doc?.versions && doc.versions.length > limit) {
+          doc.versions = doc.versions.slice(0, limit);
+          history.set(key, doc);
+          await queueLocalHistorySave(doc);
+          pruned++;
+        }
+      }
+      return { pruned };
+    }
+
+    /**
+     * Run all cleanup tasks. Returns a summary.
+     */
+    async function runStorageCleanup() {
+      const before = await estimateStorageUsage();
+      const [sessionsResult, filesResult, historyResult, orphanedHistoryResult] = await Promise.all([
+        cleanupOldSessions(),
+        cleanupOrphanedFiles(),
+        cleanupHistoryLimits(),
+        cleanupOrphanedHistory()
+      ]);
+
+      // Persist any pending changes
+      await flushLocalPersistenceNow().catch(() => {});
+
+      const after = await estimateStorageUsage();
+      return {
+        sessionsDeleted: sessionsResult.deleted,
+        filesDeleted: filesResult.deleted,
+        historyPruned: historyResult.pruned,
+        historyDeleted: orphanedHistoryResult.deleted,
+        before,
+        after
+      };
+    }
+
+    let storageCleanupTimer = null;
+    function scheduleStorageCleanup(delay = 5000) {
+      clearTimeout(storageCleanupTimer);
+      storageCleanupTimer = setTimeout(() => {
+        storageCleanupTimer = null;
+        runStorageCleanup().catch(() => {});
+      }, delay);
+    }
+
+    /**
+     * Clear ALL local data (sessions, history, files, localStorage fallbacks).
+     * Does NOT delete classrooms or active state.
+     */
+    async function clearAllLocalData() {
+      try {
+        // Clear remoteState Maps
+        remoteState.sessions.clear();
+        remoteState.history.clear();
+
+        // Clear IndexedDB
+        try {
+          const db = await openLocalDb();
+          const stores = ["sessions", "history", "files", "meta"];
+          for (const storeName of stores) {
+            if (db.objectStoreNames.contains(storeName)) {
+              const tx = db.transaction(storeName, "readwrite");
+              const store = tx.objectStore(storeName);
+              await new Promise((resolve, reject) => {
+                const req = store.clear();
+                req.onsuccess = () => resolve();
+                req.onerror = () => reject(req.error);
+              });
+            }
+          }
+        } catch {}
+
+        // Clear localStorage fallbacks
+        localStorage.removeItem(LOCAL_FALLBACK_STORAGE_KEY);
+        localStorage.removeItem(LOCAL_EMERGENCY_SESSION_KEY);
+
+        // Clear pending saves
+        pendingLocalSessions.clear();
+        pendingLocalHistory.clear();
+
+        return true;
+      } catch (err) {
+        console.error("INFI-BOARD: clearAllLocalData failed", err);
+        return false;
+      }
+    }
+
     function cloneForStorage(value) {
       if (value === undefined || value === null) return value;
       if (typeof structuredClone === "function") {
@@ -2131,6 +2402,10 @@ const ClassroomOnboarding = (() => {
 
     function idbGetAll(storeName) {
       return idbStoreRequest(storeName, "readonly", store => store.getAll());
+    }
+
+    function idbDelete(storeName, key) {
+      return idbStoreRequest(storeName, "readwrite", store => store.delete(key));
     }
 
     function fallbackStoreDefault() {
@@ -2425,7 +2700,26 @@ const ClassroomOnboarding = (() => {
       }
 
       localPersistenceMeta.hydrated = true;
+      scheduleStorageCleanup(2000);
       await refreshSavedClassList().catch(() => null);
+    }
+
+    async function computeBufferHash(buffer) {
+      if (!buffer) return "";
+      try {
+        if (window.crypto && window.crypto.subtle && window.crypto.subtle.digest) {
+          const hashBuffer = await window.crypto.subtle.digest("SHA-256", buffer);
+          const hashArray = Array.from(new Uint8Array(hashBuffer));
+          return "sha256_" + hashArray.map(b => b.toString(16).padStart(2, "0")).join("");
+        }
+      } catch {}
+      const view = new Uint8Array(buffer);
+      let hash = 2166136261;
+      const step = Math.max(1, Math.floor(view.length / 5000));
+      for (let i = 0; i < view.length; i += step) {
+        hash = ((hash ^ view[i]) * 16777619) >>> 0;
+      }
+      return "fnv_" + view.length + "_" + hash.toString(16);
     }
 
     function markCurrentPdfForLocalSave(fileName = currentPdfName) {
@@ -2439,11 +2733,29 @@ const ClassroomOnboarding = (() => {
       const hasPdfPages = pageItems.some(page => page.type === "pdf");
       if (!hasPdfPages || !pdfBuffer) return currentPdfLocalFileKey || "";
       if (!sessionId) sessionId = createId("session");
-      if (!currentPdfLocalFileKey) currentPdfLocalFileKey = "pdf_" + sessionId + "_" + Date.now();
-      if (!pdfLocalDirty) return currentPdfLocalFileKey;
 
       const buffer = cloneArrayBuffer(pdfBuffer);
-      if (!buffer) return currentPdfLocalFileKey;
+      if (!buffer) return currentPdfLocalFileKey || "";
+
+      // PDF Deduplication: use content hash of the PDF buffer as key
+      const hash = await computeBufferHash(buffer);
+      const dedupKey = hash ? ("pdf_" + hash) : (currentPdfLocalFileKey || ("pdf_" + sessionId + "_" + Date.now()));
+      currentPdfLocalFileKey = dedupKey;
+
+      // Check if this exact PDF is already in storage
+      let exists = false;
+      try {
+        const doc = await idbGet("files", dedupKey);
+        if (doc && doc.buffer) exists = true;
+      } catch {
+        const fallbackDoc = fallbackGetFileDoc(dedupKey);
+        if (fallbackDoc && fallbackDoc.dataUrl) exists = true;
+      }
+
+      if (exists) {
+        pdfLocalDirty = false;
+        return currentPdfLocalFileKey;
+      }
 
       const saved = await persistLocalFileDoc({
         id: currentPdfLocalFileKey,
@@ -2949,6 +3261,7 @@ const ClassroomOnboarding = (() => {
       ClassroomOnboarding.updateLastOpened();
       remoteState.sessions.set(session.id, session);
       await queueLocalSessionSave(session, { flush: !!options.flushLocal, forceEmergency: !!options.flushLocal, trustSnapshot: true });
+      scheduleStorageCleanup(6000);
       await refreshSavedClassList();
       if (!silent) setStatus("Saved locally");
       if (!options.skipLocalStatus && typeof updateSaveStatus === "function" && shouldShowLocalSaveStatus()) {
@@ -9804,6 +10117,39 @@ Required JSON format:
 
     document.getElementById("undoBtn").onclick = undo;
     document.getElementById("redoBtn").onclick = redo;
+
+    const handleClearAllLocalData = async () => {
+      const confirmClear = await appConfirm(
+        "Are you sure you want to clean local storage? This deletes all cached sessions, slide history versions, and stored PDFs in IndexedDB to free up disk space. Your currently active board will remain safe in memory.",
+        "INFI-BOARD Storage",
+        "Clear All Local Data",
+        "danger"
+      );
+      if (!confirmClear) return;
+
+      setStatus("Clearing local storage...");
+      await clearAllLocalData();
+
+      // If there is currently an open session on screen, re-save just its live snapshot so active work isn't lost
+      if (pageItems.length && sessionId) {
+        const liveSnapshot = buildCurrentSessionSnapshot();
+        if (liveSnapshot) {
+          remoteState.sessions.set(liveSnapshot.id, liveSnapshot);
+          await queueLocalSessionSave(liveSnapshot, { flush: true, trustSnapshot: true });
+        }
+      }
+      await refreshSavedClassList().catch(() => null);
+      setStatus("All local data cleared");
+      if (typeof appAlert === "function") {
+        await appAlert("Local storage cleaned successfully! All accumulated old sessions and cached PDFs have been removed from IndexedDB.", "Storage Cleared");
+      }
+    };
+
+    const clearLocalBtn = document.getElementById("clearLocalDataBtn");
+    if (clearLocalBtn) clearLocalBtn.onclick = handleClearAllLocalData;
+
+    const sidebarClearLocalBtn = document.getElementById("sidebarClearLocalDataBtn");
+    if (sidebarClearLocalBtn) sidebarClearLocalBtn.onclick = handleClearAllLocalData;
 
     document.getElementById("clearBtn").onclick = async () => {
       if (!currentItem()) return;
