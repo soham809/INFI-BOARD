@@ -6,13 +6,16 @@ const _pdfPageRenderCache = new Map();
 const _pdfLoadedPageObjects = new Map();
 
 function _pdfCacheLimit() {
-  return 3; // Strict 3-page virtual window (Current - 1, Current, Current + 1)
+  const isLowSpec = (typeof isAndroidWebView === "function" && isAndroidWebView()) || (typeof isPerfMode === "function" && isPerfMode());
+  return isLowSpec ? 1 : 3; // Ultra-light 1-page window on mobile/low-spec/perf, 3-page on desktop
 }
 
 function _virtualizePdfCache(currentIndex) {
   if (typeof pageItems === "undefined" || !pageItems.length) return;
+  const limit = _pdfCacheLimit();
+  const range = Math.floor(limit / 2);
   const validPageNums = new Set();
-  for (let i = Math.max(0, currentIndex - 1); i <= Math.min(pageItems.length - 1, currentIndex + 1); i++) {
+  for (let i = Math.max(0, currentIndex - range); i <= Math.min(pageItems.length - 1, currentIndex + range); i++) {
     if (pageItems[i]?.type === "pdf" && pageItems[i]?.pdfPage) {
       validPageNums.add(pageItems[i].pdfPage);
     }

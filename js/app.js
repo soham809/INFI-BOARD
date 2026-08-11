@@ -776,6 +776,7 @@ const ClassroomOnboarding = (() => {
 
     let pdfDoc = null;
     let pdfBuffer = null;
+    let currentPdfBlobUrl = null;
     let currentPdfName = "";
     let sessionId = "";
     let pageItems = [];
@@ -2776,8 +2777,11 @@ const ClassroomOnboarding = (() => {
       if (session.pdfLocalFileKey) {
         const localBuffer = await loadLocalFileBuffer(session.pdfLocalFileKey).catch(() => null);
         if (localBuffer) {
+          if (currentPdfBlobUrl) URL.revokeObjectURL(currentPdfBlobUrl);
           pdfBuffer = cloneArrayBuffer(localBuffer);
-          pdfDoc = await pdfjsLib.getDocument({ data: cloneArrayBuffer(localBuffer) }).promise;
+          const blob = new Blob([pdfBuffer], { type: "application/pdf" });
+          currentPdfBlobUrl = URL.createObjectURL(blob);
+          pdfDoc = await pdfjsLib.getDocument(currentPdfBlobUrl).promise;
           currentPdfLocalFileKey = session.pdfLocalFileKey;
           pdfLocalDirty = false;
           return true;
@@ -3018,8 +3022,11 @@ const ClassroomOnboarding = (() => {
       const response = await fetch(fileUrl);
       if (!response.ok) throw new Error("INFI-CLOUD PDF download failed");
       const arrayBuffer = await response.arrayBuffer();
-      pdfBuffer = arrayBuffer.slice(0);
-      pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer.slice(0) }).promise;
+      if (currentPdfBlobUrl) URL.revokeObjectURL(currentPdfBlobUrl);
+      pdfBuffer = arrayBuffer;
+      const blob = new Blob([pdfBuffer], { type: "application/pdf" });
+      currentPdfBlobUrl = URL.createObjectURL(blob);
+      pdfDoc = await pdfjsLib.getDocument(currentPdfBlobUrl).promise;
       markCurrentPdfForLocalSave(currentPdfName || "INFI-CLOUD PDF");
       clearThumbnailCaches();
       if (!pageItems.length) {
@@ -3472,10 +3479,12 @@ const ClassroomOnboarding = (() => {
 
       setStatus("Opening PDF...");
       const arrayBuffer = await file.arrayBuffer();
-      pdfBuffer = arrayBuffer.slice(0);
+      if (currentPdfBlobUrl) URL.revokeObjectURL(currentPdfBlobUrl);
+      pdfBuffer = arrayBuffer;
+      currentPdfBlobUrl = URL.createObjectURL(file);
       markCurrentPdfForLocalSave(file.name);
 
-      pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer.slice(0) }).promise;
+      pdfDoc = await pdfjsLib.getDocument(currentPdfBlobUrl).promise;
 
       pageItems = [];
       for (let i = 1; i <= pdfDoc.numPages; i++) {
@@ -3658,6 +3667,14 @@ const ClassroomOnboarding = (() => {
         _activePdfRenderTask = null;
       }
       clearPdfPageRenderCache();
+      if (typeof strokeImageCache !== "undefined" && strokeImageCache.clear) {
+        for (const key of strokeImageCache.keys()) {
+          if (typeof key === "string" && key.startsWith("blob:")) {
+            try { URL.revokeObjectURL(key); } catch {}
+          }
+        }
+        strokeImageCache.clear();
+      }
       _releaseCanvasMemory(_pdfOffscreenCanvas);
       _pdfOffscreenCanvas = null;
       _pdfOffscreenCtx = null;
@@ -4017,7 +4034,7 @@ const ClassroomOnboarding = (() => {
       drawCtx.restore();
 
       const dpr = getEffectiveDPR();
-      if (!strokesBaseValid || (!extraStroke && !laserPoint) || strokesBaseCanvas.width !== Math.floor(rectW * dpr)) {
+      if (!strokesBaseValid || strokesBaseCanvas.width !== Math.floor(rectW * dpr)) {
         updateStrokesBase(rectW, rectH);
       }
 
@@ -5000,6 +5017,56 @@ function drawStroke(ctx, stroke, w, h) {
       });
     }
 
+    function compressStrokePoints(points, epsilon = 0.00035) {
+      if (!points || points.length <= 2) return points || [];
+      function rdp(pts, start, end, eps, bitset) {
+        let maxDist = 0;
+        let index = start;
+        const first = pts[start];
+        const last = pts[end];
+        const dx = last.x - first.x;
+        const dy = last.y - first.y;
+        const lenSq = dx * dx + dy * dy;
+        for (let i = start + 1; i < end; i++) {
+          const p = pts[i];
+          let dist = 0;
+          if (lenSq === 0) {
+            dist = Math.hypot(p.x - first.x, p.y - first.y);
+          } else {
+            const t = ((p.x - first.x) * dx + (p.y - first.y) * dy) / lenSq;
+            const tClamped = Math.max(0, Math.min(1, t));
+            const projX = first.x + tClamped * dx;
+            const projY = first.y + tClamped * dy;
+            dist = Math.hypot(p.x - projX, p.y - projY);
+          }
+          if (dist > maxDist) {
+            maxDist = dist;
+            index = i;
+          }
+        }
+        if (maxDist > eps) {
+          bitset[index] = 1;
+          rdp(pts, start, index, eps, bitset);
+          rdp(pts, index, end, eps, bitset);
+        }
+      }
+      const bitset = new Uint8Array(points.length);
+      bitset[0] = 1;
+      bitset[points.length - 1] = 1;
+      rdp(points, 0, points.length - 1, epsilon, bitset);
+      const compressed = [];
+      for (let i = 0; i < points.length; i++) {
+        if (bitset[i]) {
+          const p = points[i];
+          compressed.push({
+            x: Math.round(p.x * 100000) / 100000,
+            y: Math.round(p.y * 100000) / 100000
+          });
+        }
+      }
+      return compressed;
+    }
+
     function shouldRejectPointer(event) {
       const stylusOnly = document.getElementById("stylusOnly").checked;
       const fingerWrite = document.getElementById("fingerWrite").checked;
@@ -5069,6 +5136,7 @@ function drawStroke(ctx, stroke, w, h) {
       }
       if (stroke?.points?.length) {
         stroke.points = refineStrokePoints(stroke.points, Number(stroke.sharpness ?? 1));
+        stroke.points = compressStrokePoints(stroke.points);
       }
       const label = getAnnotationLabel(stroke);
       pageStrokes().push(stroke);
@@ -8815,8 +8883,8 @@ function drawStroke(ctx, stroke, w, h) {
 
     async function extractPdfText(file) {
       if (!window.pdfjsLib) throw new Error("PDF parser library not loaded");
-      const arrayBuffer = await file.arrayBuffer();
-      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      const url = URL.createObjectURL(file);
+      const pdf = await pdfjsLib.getDocument(url).promise;
       let text = "";
       const maxPages = Math.min(pdf.numPages, 10);
       for (let i = 1; i <= maxPages; i++) {
@@ -8824,6 +8892,7 @@ function drawStroke(ctx, stroke, w, h) {
         const content = await page.getTextContent();
         text += content.items.map(item => item.str).join(" ") + "\n";
       }
+      URL.revokeObjectURL(url);
       return text.slice(0, 4000);
     }
 
