@@ -644,9 +644,9 @@ const ClassroomOnboarding = (() => {
     }
 
     function initPerfMode() {
-      // Auto-enable perf mode on Android WebViews and low-spec smart boards, preserving desktop visuals
-      const stored = localStorage.getItem("infi_board_perf_mode");
-      const autoEnable = stored === null ? isAndroidWebView() : stored === "true";
+      // Force performance mode ON for maximum performance
+      const stored = localStorage.getItem(PERF_MODE_STORAGE_KEY);
+      const autoEnable = stored === null ? true : stored === "1";
       setPerfMode(autoEnable, true);
 
       // Disable heavy CSS for low-end Mediatek / 4GB devices globally
@@ -667,9 +667,8 @@ const ClassroomOnboarding = (() => {
 
     // Cap DPR for PDF rendering based on perf mode
     function getEffectiveDPR() {
-      const isLowRAM = (navigator.deviceMemory || 4) <= 4;
-      if (isPerfMode() || isLowRAM) return 1;
-      return Math.min(window.devicePixelRatio || 1, 2);
+      // Force DPR to 1 for maximum performance
+      return 1;
     }
 
     // Run init immediately
@@ -871,7 +870,9 @@ const ClassroomOnboarding = (() => {
       pen: { color: "#ff0000", size: 6, opacity: 1, sharpness: 1, brush: "round" },
       pencil: { color: "#111827", size: 4, opacity: 0.82, sharpness: 0.45, brush: "chalk" },
       highlighter: { color: "#facc15", size: 18, opacity: 0.34, sharpness: 0.8, brush: "marker" },
-      aiShapePen: { color: "#38bdf8", size: 4, opacity: 1, sharpness: 0.8, brush: "round" }
+      aiShapePen: { color: "#38bdf8", size: 4, opacity: 1, sharpness: 0.8, brush: "round" },
+      aiTextPen: { color: "#f59e0b", size: 3, opacity: 0.9, brush: "round" },
+      aiTextPen: { color: "#f59e0b", size: 3, opacity: 0.9, brush: "round" }
     };
 
     let drawToolSettings = defaultDrawToolSettings;
@@ -1028,7 +1029,7 @@ const ClassroomOnboarding = (() => {
     // ============================================
     // 🪄 FEATURE 1: AI PEN-TO-SHAPE (SMART SHAPE RECOGNITION)
     // ============================================
-    let enableSmartShapeRecognition = true;
+    let enableSmartShapeRecognition = false; // Disabled per user request
 
     function tryRecognizeSmartShape(stroke) {
       if (!enableSmartShapeRecognition || (stroke.tool !== "aiShapePen" && stroke.brush !== "aiShapePen" && activeDrawTool !== "aiShapePen") || !stroke.points || stroke.points.length < 5) {
@@ -1237,7 +1238,7 @@ const ClassroomOnboarding = (() => {
 
       const strokes = pageStrokes();
       if (strokes && strokes.length) {
-        pageHistory().push({ type: "clear", strokes: [...strokes] });
+        pushToHistory(currentPageId(), { type: "clear", strokes: [...strokes] });
         redoHistory[pageId] = [];
         annotations[pageId] = [];
         drawAnnotations();
@@ -1323,6 +1324,16 @@ const ClassroomOnboarding = (() => {
     function pageHistory(pageId = currentPageId()) {
       if (!annotationHistory[pageId]) annotationHistory[pageId] = [];
       return annotationHistory[pageId];
+    }
+
+    function pushToHistory(pageId, historyEntry) {
+      const history = pageHistory(pageId);
+      // Limit history size to prevent memory buildup
+      const MAX_HISTORY_SIZE = 30;
+      if (history.length >= MAX_HISTORY_SIZE) {
+        history.shift(); // Remove oldest entry
+      }
+      history.push(historyEntry);
     }
 
     function pageRedo(pageId = currentPageId()) {
@@ -3312,30 +3323,59 @@ const ClassroomOnboarding = (() => {
       selectedObjectIds = [];
       closeObjectEditor();
 
-      const hasPdfPages = pageItems.some(page => page.type === "pdf");
-      if (hasPdfPages) {
-        const pdfRestored = await restorePdfForSession(session).catch(error => {
-          console.warn("INFI-BOARD: PDF restore failed", error);
-          return false;
+      // Show loading animation for PDF and thumbnail rendering
+      const splash = document.getElementById("classOpenSplash");
+      let splashPromise = null;
+      if (splash) {
+        // Clear any existing auto-hide timers
+        clearTimeout(classSplashFadeTimer);
+        clearTimeout(classSplashDoneTimer);
+        // Show splash immediately
+        splash.classList.remove("hidden", "closing");
+        splash.setAttribute("aria-hidden", "false");
+        void splash.offsetWidth;
+        splash.classList.add("active");
+        // Create a promise we can resolve when we want to hide it
+        splashPromise = new Promise(resolve => {
+          window._hideSplashResolver = resolve;
         });
-        if (!pdfRestored) setStatus("Session restored. PDF file is unavailable.");
       }
 
-      if (pageItems.length) {
-        emptyBox.classList.add("hidden");
-        stage.classList.remove("hidden");
-        await renderCurrentPage();
-      } else {
-        emptyBox.classList.remove("hidden");
-        stage.classList.add("hidden");
-        pageInfo.textContent = "No Page";
-        if (pageBadge) pageBadge.textContent = "0 / 0";
+      try {
+        const hasPdfPages = pageItems.some(page => page.type === "pdf");
+        if (hasPdfPages) {
+          const pdfRestored = await restorePdfForSession(session).catch(error => {
+            console.warn("INFI-BOARD: PDF restore failed", error);
+            return false;
+          });
+          if (!pdfRestored) setStatus("Session restored. PDF file is unavailable.");
+        }
+
+        if (pageItems.length) {
+          emptyBox.classList.add("hidden");
+          stage.classList.remove("hidden");
+          await renderCurrentPage();
+        } else {
+          emptyBox.classList.remove("hidden");
+          stage.classList.add("hidden");
+          pageInfo.textContent = "No Page";
+          if (pageBadge) pageBadge.textContent = "0 / 0";
+        }
+        await renderThumbnails();
+        updateSaveStatus("local_saved");
+        if (options.recordHistory && typeof saveSlideVersion === "function") await saveSlideVersion("Session loaded");
+        setStatus("Loaded saved local session");
+        return session;
+      } finally {
+        // Hide loading animation when done
+        if (splashPromise && window._hideSplashResolver) {
+          splash.classList.add("hidden");
+          splash.classList.remove("active");
+          splash.setAttribute("aria-hidden", "true");
+          window._hideSplashResolver();
+          window._hideSplashResolver = null;
+        }
       }
-      renderThumbnails();
-      updateSaveStatus("local_saved");
-      if (options.recordHistory && typeof saveSlideVersion === "function") await saveSlideVersion("Session loaded");
-      setStatus("Loaded saved local session");
-      return session;
     }
 
     function clearWorkspaceForClassroom(classroomName = "") {
@@ -3720,7 +3760,8 @@ const ClassroomOnboarding = (() => {
         baseScale = 1;
       }
 
-      const finalScale = Math.max(0.2, Math.min(5, baseScale * zoom));
+      const maxScale = isPerfMode() ? 1.0 : 5;
+      const finalScale = Math.max(0.2, Math.min(maxScale, baseScale * zoom));
       const viewport = page.getViewport({ scale: finalScale });
 
       // Use perf-aware DPR: cap to 1 in performance mode to halve pixel work
@@ -4024,7 +4065,7 @@ const ClassroomOnboarding = (() => {
       }
     }
 
-    function _drawAnnotationsImmediate(extraStroke, laserPoint) {
+    function _drawAnnotationsImmediate(extraStroke, laserPoint, predictedPoint = null) {
       const rectW = drawCanvas.clientWidth;
       const rectH = drawCanvas.clientHeight;
 
@@ -4052,10 +4093,30 @@ const ClassroomOnboarding = (() => {
       }
 
       if (extraStroke) drawStroke(drawCtx, extraStroke, rectW, rectH);
+      if (predictedPoint && extraStroke) drawPredictedStroke(drawCtx, extraStroke, predictedPoint, rectW, rectH);
       drawSelectionOverlay(drawCtx, rectW, rectH);
       drawSelectionPath(drawCtx, rectW, rectH);
       drawEraserPreview(drawCtx, rectW, rectH);
       if (laserPoint || laserTrail.length > 0) drawLaser(rectW, rectH);
+    }
+
+    function drawPredictedStroke(ctx, stroke, predictedPoint, w, h) {
+      if (!stroke.points || stroke.points.length === 0) return;
+      const lastPoint = stroke.points[stroke.points.length - 1];
+
+      ctx.save();
+      applyObjectTransform(ctx, stroke, w, h);
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.lineWidth = Math.max(1, (stroke.sizeRatio || 0.004) * w);
+      ctx.strokeStyle = getObjectStrokeColor(stroke);
+      ctx.globalAlpha = stroke.opacity ?? (stroke.tool === "highlighter" ? 0.36 : 1);
+
+      ctx.beginPath();
+      ctx.moveTo(lastPoint.x * w, lastPoint.y * h);
+      ctx.lineTo(predictedPoint.x * w, predictedPoint.y * h);
+      ctx.stroke();
+      ctx.restore();
     }
 
     const strokeImageCache = new Map();
@@ -5140,7 +5201,7 @@ function drawStroke(ctx, stroke, w, h) {
       }
       const label = getAnnotationLabel(stroke);
       pageStrokes().push(stroke);
-      pageHistory().push({ type: "add", stroke });
+      pushToHistory(currentPageId(), { type: "add", stroke });
       redoHistory[currentPageId()] = [];
       strokesBaseValid = false;
       autoSaveLight(label);
@@ -5582,7 +5643,7 @@ function drawStroke(ctx, stroke, w, h) {
 
     // Throttle pointermove redraws in performance mode
     let _lastMoveDrawTime = 0;
-    const _MOVE_DRAW_INTERVAL = 12.5; // ~80fps cap, increase to 33 for ~30fps if needed
+    const _MOVE_DRAW_INTERVAL = 16; // ~60fps cap for performance mode
 
     drawCanvas.addEventListener("pointermove", (event) => {
       if (!currentItem()) return;
@@ -5627,6 +5688,16 @@ function drawStroke(ctx, stroke, w, h) {
       if (!isDrawing || activePointerId !== event.pointerId) return;
 
       // Throttle draw calls in performance mode to cap frame rate and reduce CPU load
+      if (isPerfMode()) {
+        const now = Date.now();
+        if (now - _lastMoveDrawTime < _MOVE_DRAW_INTERVAL) {
+          // Still pass predicted point for low latency, but don't draw full stroke yet
+          if (predictedPoint) drawAnnotations(null, null, predictedPoint);
+          return;
+        }
+        _lastMoveDrawTime = now;
+      }
+
       // Stroke points recorded smoothly; canvas rendering coalesced via requestAnimationFrame
 
       if (currentDraft) {
@@ -5637,7 +5708,43 @@ function drawStroke(ctx, stroke, w, h) {
 
       if (!currentStroke) return;
       appendStrokePointsFromEvent(currentStroke, event);
-      drawAnnotations(currentStroke);
+
+      // Pass predicted point for zero-latency rendering
+      let predictedPoint = null;
+      if (currentStroke.points && currentStroke.points.length >= 3) {
+        const p1 = currentStroke.points[currentStroke.points.length - 1];
+        const p2 = currentStroke.points[currentStroke.points.length - 2];
+        const p3 = currentStroke.points[currentStroke.points.length - 3];
+        // Calculate weighted velocity vector (favoring more recent points)
+        const velX = (p1.x - p2.x) * 0.6 + (p2.x - p3.x) * 0.4;
+        const velY = (p1.y - p2.y) * 0.6 + (p2.y - p3.y) * 0.4;
+
+        // Predict next point (extrapolate)
+        predictedPoint = {
+          x: p1.x + velX * 0.5,
+          y: p1.y + velY * 0.5
+        };
+        // Clamp to valid canvas coordinates [0, 1]
+        predictedPoint.x = Math.max(0, Math.min(1, predictedPoint.x));
+        predictedPoint.y = Math.max(0, Math.min(1, predictedPoint.y));
+      } else if (currentStroke.points && currentStroke.points.length >= 2) {
+        const last = currentStroke.points[currentStroke.points.length - 1];
+        const secondLast = currentStroke.points[currentStroke.points.length - 2];
+        // Calculate velocity vector from last two points
+        const velX = last.x - secondLast.x;
+        const velY = last.y - secondLast.y;
+        // Predict next point (extrapolate)
+        predictedPoint = {
+          x: last.x + velX * 0.3,
+          y: last.y + velY * 0.3
+        };
+        // Clamp to valid canvas coordinates [0, 1]
+        predictedPoint.x = Math.max(0, Math.min(1, predictedPoint.x));
+        predictedPoint.y = Math.max(0, Math.min(1, predictedPoint.y));
+      }
+
+      // Pass stroke and predicted point to drawing function
+      drawAnnotations(currentStroke, null, predictedPoint);
     });
 
     drawCanvas.addEventListener("pointerup", (event) => {
@@ -5693,7 +5800,8 @@ function drawStroke(ctx, stroke, w, h) {
 
       if (currentStroke) appendStrokePointsFromEvent(currentStroke, event);
       if (currentStroke && currentStroke.points.length > 1) {
-        pushAnnotation(currentStroke);
+        const recognized = tryRecognizeSmartShape(currentStroke);
+        pushAnnotation(recognized);
       }
 
       currentStroke = null;
@@ -5928,7 +6036,7 @@ function drawStroke(ctx, stroke, w, h) {
       if (eraserSession) {
         eraserSession.changed = true;
       } else if (historyEntry) {
-        pageHistory().push(historyEntry);
+        pushToHistory(currentPageId(), historyEntry);
         redoHistory[currentPageId()] = [];
         autoSaveLight("Eraser used");
         renderThumbnailsSoon();
@@ -6257,7 +6365,7 @@ function drawStroke(ctx, stroke, w, h) {
       const ids = before.map(item => item.id);
       const after = snapshotObjects(ids);
       if (JSON.stringify(before) === JSON.stringify(after)) return false;
-      pageHistory().push({ type: "edit", before, after });
+      pushToHistory(currentPageId(), { type: "edit", before, after });
       redoHistory[currentPageId()] = [];
       autoSaveLight(actionLabel);
       renderThumbnailsSoon();
@@ -6303,7 +6411,7 @@ function drawStroke(ctx, stroke, w, h) {
     function pushOrderHistory(beforeOrder) {
       const afterOrder = objectOrderSnapshot();
       if (JSON.stringify(beforeOrder) === JSON.stringify(afterOrder)) return;
-      pageHistory().push({ type: "order", before: beforeOrder, after: afterOrder });
+      pushToHistory(currentPageId(), { type: "order", before: beforeOrder, after: afterOrder });
       redoHistory[currentPageId()] = [];
       autoSaveLight("Object order changed");
       renderThumbnailsSoon();
@@ -6322,7 +6430,7 @@ function drawStroke(ctx, stroke, w, h) {
         }
       }
       if (!removed.length) return;
-      pageHistory().push({ type: "delete", removed });
+      pushToHistory(currentPageId(), { type: "delete", removed });
       redoHistory[currentPageId()] = [];
       selectedObjectIds = [];
       closeObjectEditor();
@@ -6359,7 +6467,7 @@ function drawStroke(ctx, stroke, w, h) {
       if (!copiedObjectBundle?.length) return;
       const clones = cloneObjectsForPaste(copiedObjectBundle);
       pageStrokes().push(...clones);
-      pageHistory().push({ type: "add", strokes: clones });
+      pushToHistory(currentPageId(), { type: "add", strokes: clones });
       redoHistory[currentPageId()] = [];
       selectedObjectIds = clones.map(clone => clone.id);
       autoSaveLight(actionLabel);
@@ -7774,14 +7882,55 @@ function drawStroke(ctx, stroke, w, h) {
       if (previousPageId && previousPageId !== item.id) card.dataset.renderedKey = "";
     }
 
-    function renderThumbnails() {
-      thumbnailRenderToken++;
-      thumbCount.textContent = String(pageItems.length);
-      const observer = ensureThumbObserver();
-      const liveIds = new Set();
+    function renderThumbnails(isContinuation = false) {
+      // If a render is already in progress, reject its promise and start fresh,
+      // but only if this is a brand new render attempt
+      if (!isContinuation && window._renderThumbnailsPromise !== undefined && window._renderThumbnailsReject !== undefined) {
+        window._renderThumbnailsReject(new Error('Superseded by new render'));
+        window._renderThumbnailsPromise = undefined;
+        window._renderThumbnailsResolve = undefined;
+        window._renderThumbnailsReject = undefined;
+      }
+
+      // If this is a new render, reset state
+      if (!isContinuation) {
+        // Cancel any pending animation frame from a previous render
+        if (window._renderThumbnailsRafId !== undefined) {
+          cancelAnimationFrame(window._renderThumbnailsRafId);
+          delete window._renderThumbnailsRafId;
+        }
+
+        thumbnailRenderToken++;
+        thumbCount.textContent = String(pageItems.length);
+        const observer = ensureThumbObserver();
+        const liveIds = new Set();
+
+        // Reset state for a new render
+        _thumbCardById.clear();
+        _thumbVersions.clear();
+        _thumbRendering.clear();
+        thumbList.textContent = '';
+        window._renderThumbnailsChunkIndex = 0;
+        window._renderThumbnailsObserver = observer;
+        window._renderThumbnailsLiveIds = liveIds;
+
+        // Create promise for this render
+        window._renderThumbnailsPromise = new Promise((resolve, reject) => {
+          window._renderThumbnailsResolve = resolve;
+          window._renderThumbnailsReject = reject;
+        }).catch(() => {});
+      }
+
+      // Process items in chunks to avoid blocking the main thread
+      const chunkSize = 20;
+      const startIndex = window._renderThumbnailsChunkIndex;
+      const endIndex = Math.min(startIndex + chunkSize, pageItems.length);
+      const observer = window._renderThumbnailsObserver;
+      const liveIds = window._renderThumbnailsLiveIds;
+
       const fragment = document.createDocumentFragment();
 
-      for (let i = 0; i < pageItems.length; i++) {
+      for (let i = startIndex; i < endIndex; i++) {
         const item = pageItems[i];
         liveIds.add(item.id);
         let card = _thumbCardById.get(item.id);
@@ -7795,20 +7944,46 @@ function drawStroke(ctx, stroke, w, h) {
         if (observer) observer.observe(card);
       }
 
-      for (const [pageId, card] of _thumbCardById.entries()) {
-        if (!liveIds.has(pageId)) {
-          if (observer) observer.unobserve(card);
-          _deleteThumbCacheForPage(pageId);
-          _thumbCardById.delete(pageId);
-          _thumbVersions.delete(pageId);
-          _thumbRendering.delete(pageId);
+      thumbList.appendChild(fragment);
+      window._renderThumbnailsChunkIndex = endIndex;
+
+      // Clean up removed items (only on final chunk)
+      if (endIndex >= pageItems.length) {
+        for (const [pageId, card] of _thumbCardById.entries()) {
+          if (!liveIds.has(pageId)) {
+            if (observer) observer.unobserve(card);
+            _deleteThumbCacheForPage(pageId);
+            _thumbCardById.delete(pageId);
+            _thumbVersions.delete(pageId);
+            _thumbRendering.delete(pageId);
+          }
         }
       }
 
-      thumbList.replaceChildren(fragment);
-      refreshIcons();
-      scheduleVisibleThumbnailRender(40);
-      renderActiveThumbnail();
+      // If we have more items to process, schedule next chunk
+      if (endIndex < pageItems.length) {
+        window._renderThumbnailsRafId = requestAnimationFrame(() => renderThumbnails(true));
+      } else {
+        // Finished rendering all thumbnails
+        delete window._renderThumbnailsChunkIndex;
+        delete window._renderThumbnailsObserver;
+        delete window._renderThumbnailsLiveIds;
+        delete window._renderThumbnailsRafId;
+        refreshIcons();
+        scheduleVisibleThumbnailRender(40);
+        renderActiveThumbnail();
+
+        // Resolve the promise when all chunks are done
+        if (window._renderThumbnailsResolve) {
+          window._renderThumbnailsResolve();
+          window._renderThumbnailsPromise = undefined;
+          window._renderThumbnailsResolve = undefined;
+          window._renderThumbnailsReject = undefined;
+        }
+      }
+
+      // Return the promise so callers can await completion
+      return window._renderThumbnailsPromise;
     }
 
     function attachThumbnailPointerHandlers(card) {
@@ -8802,75 +8977,17 @@ function drawStroke(ctx, stroke, w, h) {
 
     
     
-    // --- INFI-AI Sidebar Integration ---
-    function toggleAiSidebar(show = null) {
-      const sidebar = document.getElementById("aiRightSidebar");
-      if (!sidebar) return;
-      if (typeof playSound === "function") { try { playSound("pop"); } catch(e){} }
-
-      const isOpen = sidebar.classList.contains("open") || sidebar.style.display === "flex";
-      const shouldOpen = show !== null ? show : !isOpen;
-
-      if (shouldOpen) {
-        sidebar.classList.add("open");
-        sidebar.style.setProperty("display", "flex", "important");
-        sidebar.style.setProperty("transform", "translate3d(0, 0, 0)", "important");
-        sidebar.style.setProperty("opacity", "1", "important");
-        sidebar.style.setProperty("pointer-events", "auto", "important");
-        document.getElementById("aiToggleDockBtn")?.classList.add("active");
-      } else {
-        sidebar.classList.remove("open");
-        sidebar.style.setProperty("transform", "translate3d(100%, 0, 0)", "important");
-        sidebar.style.setProperty("opacity", "0", "important");
-        sidebar.style.setProperty("pointer-events", "none", "important");
-        sidebar.style.setProperty("display", "none", "important");
-        document.getElementById("aiToggleDockBtn")?.classList.remove("active");
-      }
-    }
-    window.toggleAiSidebar = toggleAiSidebar;
-
-    function initAiSidebarResize() {
-      const handle = document.getElementById("aiSidebarResizeHandle");
-      const sidebar = document.getElementById("aiRightSidebar");
-      if (!handle || !sidebar) return;
-
-      let isDragging = false;
-      let startX = 0;
-      let startWidth = 0;
-
-      handle.addEventListener("pointerdown", (e) => {
-        isDragging = true;
-        startX = e.clientX;
-        startWidth = sidebar.offsetWidth;
-        handle.classList.add("dragging");
-        document.body.style.userSelect = "none";
-        document.body.style.cursor = "ew-resize";
-      });
-
-      document.addEventListener("pointermove", (e) => {
-        if (!isDragging) return;
-        const dx = startX - e.clientX;
-        const newWidth = Math.max(300, Math.min(window.innerWidth * 0.85, startWidth + dx));
-        sidebar.style.width = newWidth + "px";
-      });
-
-      document.addEventListener("pointerup", () => {
-        if (isDragging) {
-          isDragging = false;
-          handle.classList.remove("dragging");
-          document.body.style.userSelect = "";
-          document.body.style.cursor = "";
-        }
-      });
-    }
 
 
     
     // --- AI Quiz Generator Engine ---
     let aiQuizCurrentData = null;
+    // Disabled per user request
     let aiQuizSelectedPdfFile = null;
 
     function openAiQuizModal() {
+      // Disabled per user request
+      return;
       if (typeof playSound === "function") { try { playSound("pop"); } catch(e){} }
       const modal = document.getElementById("aiQuizModal");
       if (modal) modal.classList.add("open");
@@ -8897,10 +9014,12 @@ function drawStroke(ctx, stroke, w, h) {
     }
 
     async function generateAiQuiz() {
+      // Disabled per user request
+      if (true) return;
       const status = document.getElementById("aiQuizStatus");
       const results = document.getElementById("aiQuizResults");
       const genBtn = document.getElementById("aiQuizGenerateBtn");
-      
+
       const activeTab = document.querySelector(".ai-quiz-tab.active")?.dataset.tab || "topic";
       const topicInput = document.getElementById("aiQuizTopicInput")?.value.trim();
       const numQ = document.getElementById("aiQuizNumQuestions")?.value || "5";
@@ -10333,10 +10452,8 @@ Required JSON format:
     const aiPopoutBtn = document.getElementById("aiPopoutBtn");
     if (aiPopoutBtn) aiPopoutBtn.onclick = () => window.open("AI.html", "_blank", "width=480,height=720");
     const googleSearchDockBtn = document.getElementById("googleSearchDockBtn");
-    
-    
-initAiSidebarResize();
-    initAiQuizEvents();
+
+
     if (googleSearchDockBtn) googleSearchDockBtn.onclick = openWebBrowser;
     if (addImageSidebarBtnEl) addImageSidebarBtnEl.onclick = () => imageFileInputEl?.click();
     const popoverAddImageBtn = document.getElementById("popoverAddImageBtn");
