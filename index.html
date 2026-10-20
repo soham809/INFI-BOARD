@@ -13,33 +13,26 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
 
-  <link rel="preload" as="image" href="https://i.ibb.co/BV19TXLZ/fcad1795-a6a5-4c3e-92af-e678f47ef903.png" fetchpriority="high" />
-  <link rel="icon" sizes="192x192" href="https://i.ibb.co/BV19TXLZ/fcad1795-a6a5-4c3e-92af-e678f47ef903.png" type="image/png" />
+  <link rel="preload" as="image" href="assets/logo-512.png" fetchpriority="high" />
+  <link rel="icon" sizes="192x192" href="assets/logo-192.png" type="image/png" />
   <meta name="theme-color" content="#06080d" />
-  <meta name("mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="INFI-BOARD" />
   <meta name="msapplication-TileColor" content="#06080d" />
   <meta name="msapplication-tap-highlight" content="no" />
   <meta name="format-detection" content="telephone=no" />
-  <link rel="apple-touch-icon" sizes="192x192" href="https://i.ibb.co/BV19TXLZ/fcad1795-a6a5-4c3e-92af-e678f47ef903.png" />
+  <link rel="apple-touch-icon" sizes="192x192" href="assets/logo-192.png" />
 
     <!-- Modular Stylesheets -->
-  <link rel="stylesheet" href="css/performance.css" />
   <link rel="stylesheet" href="css/app.css" />
   <link rel="stylesheet" href="css/onboarding.css" />
   <link rel="stylesheet" href="css/animations.css" />
+  <link rel="stylesheet" href="css/performance.css" />
 </head>
 
 <body>
-
-  <!-- Glassmorphism Ambient Glow Orbs -->
-  <div class="glass-ambient-orbs" aria-hidden="true">
-    <div class="glass-orb orb-1"></div>
-    <div class="glass-orb orb-2"></div>
-    <div class="glass-orb orb-3"></div>
-  </div>
 
   <!-- NEW UI: Classroom Onboarding Container -->
   <div id="classroomOnboarding"></div>
@@ -48,15 +41,15 @@
     <div class="class-open-splash-inner" role="status" aria-live="polite">
       <div class="class-open-logo-ring">
         <div class="class-open-logo-glass">
-          <img class="class-open-logo" src="https://i.ibb.co/BV19TXLZ/fcad1795-a6a5-4c3e-92af-e678f47ef903.png" alt="INFI-BOARD Logo" loading="eager" decoding="async" fetchpriority="high" />
+          <img class="class-open-logo" src="assets/logo-512.png" alt="INFI-BOARD Logo" loading="eager" decoding="async" fetchpriority="high" />
         </div>
       </div>
       <p class="class-open-text">OPENING CLASS...</p>
     </div>
   </div>
 
-  <!-- Sidebar Toggle (moved out of .topbar so it stays visible in fullscreen too) -->
-  <button id="sidebarToggleTop" class="top-icon-btn pw-sidebar-handle" title="Open slide navigator" aria-label="Open slide navigator" aria-controls="rightSidebar" aria-expanded="false"><i data-lucide="panel-left-open"></i></button>
+  <!-- Sidebar is opened by tapping the page badge; the floating handle stays hidden. -->
+  <button id="sidebarToggleTop" class="top-icon-btn pw-sidebar-handle" hidden aria-hidden="true" title="Open slide navigator" aria-label="Open slide navigator" aria-controls="rightSidebar" aria-expanded="false"><i data-lucide="panel-left-open"></i></button>
   <span id="topDateTimeLeft" class="top-datetime top-datetime-left" aria-label="Current date"></span>
 
   <!-- Floating Save Status Indicator -->
@@ -145,7 +138,7 @@
   <!-- PWA Install Banner -->
   <div id="pwaInstallBanner" class="pwa-install-banner">
     <div class="pwa-header">
-      <img src="https://i.ibb.co/BV19TXLZ/fcad1795-a6a5-4c3e-92af-e678f47ef903.png" alt="INFI-BOARD Logo" class="infi-logo" loading="eager" decoding="async" onerror="this.style.display='none';" />
+      <img src="assets/logo-192.png" alt="INFI-BOARD Logo" class="infi-logo" loading="eager" decoding="async" onerror="this.style.display='none';" />
       <div class="pwa-info">
         <h4 class="pwa-title">Install INFI-BOARD</h4>
         <p class="pwa-subtitle">Use it like a real smart-board app from Chrome.</p>
@@ -164,74 +157,14 @@
       <div class="top-actions main-actions">
         <!-- App Brand Logo -->
         <div class="brand-compact" style="display:flex; align-items:center; gap:8px;">
-          <img src="https://i.ibb.co/BV19TXLZ/fcad1795-a6a5-4c3e-92af-e678f47ef903.png" alt="INFI-BOARD Logo" class="infi-logo" loading="eager" decoding="async" onerror="this.style.display='none';" />
+          <img src="assets/logo-192.png" alt="INFI-BOARD Logo" class="infi-logo" loading="eager" decoding="async" onerror="this.style.display='none';" />
           <div style="display:flex; flex-direction:column; justify-content:center; line-height:1.15;">
             <span class="brand-name" style="font-size:15px; font-weight:900; color:#f8fafc; letter-spacing:0.4px;">INFI-BOARD</span>
             <span style="font-size:9.5px; font-weight:850; color:rgba(147,197,253,0.85); letter-spacing:0.04em;">A product of INFI-VERSE</span>
           </div>
         </div>
         
-        <!-- Classroom Info Chip -->
-        <div id="classroomChip" class="classroom-chip co-hidden">
-          <svg class="classroom-chip-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2V3z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7V3z"/></svg>
-          <span id="classroomChipText"></span>
-        </div>
-        
-        <button id="refreshAppBtn" title="Reload App" onclick="caches.keys().then(ks=>Promise.all(ks.map(k=>caches.delete(k)))).then(()=>window.location.reload(true))" style="display: flex; align-items: center; gap: 6px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg> Refresh</button>
-        <button id="switchClassroomBtn" title="Switch Classroom">Switch Class</button>
-        <button id="clearLocalDataBtn" class="danger" title="Clear all local sessions, cached PDFs, and history in IndexedDB">Clear Local Data</button>
-        <button id="clearBtn" class="danger">Clear Slide</button>
-        <button id="openBtn" class="nu-upload-btn" aria-label="Open PDF" type="button">
-          <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="20" height="20" stroke-linejoin="round" stroke-linecap="round" stroke-width="2" viewBox="0 0 24 24" stroke="currentColor" fill="none">
-            <path d="m19,21H5c-1.1,0-2-.9-2-2V5c0-1.1.9-2,2-2h11l5,5v11c0,1.1-.9,2-2,2Z" stroke-linejoin="round" stroke-linecap="round" data-path="box"></path>
-            <path d="M7 3L7 8L15 8" stroke-linejoin="round" stroke-linecap="round" data-path="line-top"></path>
-            <path d="M17 20L17 13L7 13L7 20" stroke-linejoin="round" stroke-linecap="round" data-path="line-bottom"></path>
-          </svg>
-          <span>Open PDF</span>
-        </button>
-        <button id="restoreLastSessionBtn" class="darkbtn hidden" style="font-size:11px; padding:8px 10px;">Restore Last Session</button>
-        <button id="exportPdfBtn" class="nu-download-btn" type="button">
-          <svg viewBox="0 0 256 256" height="20" width="24" xmlns="http://www.w3.org/2000/svg">
-            <path d="M74.34 85.66a8 8 0 0 1 11.32-11.32L120 108.69V24a8 8 0 0 1 16 0v84.69l34.34-34.35a8 8 0 0 1 11.32 11.32l-48 48a8 8 0 0 1-11.32 0ZM240 136v64a16 16 0 0 1-16 16H32a16 16 0 0 1-16-16v-64a16 16 0 0 1 16-16h52.4a4 4 0 0 1 2.83 1.17L111 145a24 24 0 0 0 34 0l23.8-23.8a4 4 0 0 1 2.8-1.2H224a16 16 0 0 1 16 16m-40 32a12 12 0 1 0-12 12a12 12 0 0 0 12-12" fill="currentColor"></path>
-          </svg>
-          <span>Export PDF</span>
-        </button>
-        <button id="testINFI-CLOUDBtn" class="nu-send-btn" type="button">
-          <div class="nu-outline"></div>
-          <div class="nu-state nu-state--default">
-            <div class="nu-icon">
-              <svg width="1em" height="1em" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <g style="filter: url(#nu-shadow)">
-                  <path d="M14.2199 21.63C13.0399 21.63 11.3699 20.8 10.0499 16.83L9.32988 14.67L7.16988 13.95C3.20988 12.63 2.37988 10.96 2.37988 9.78001C2.37988 8.61001 3.20988 6.93001 7.16988 5.60001L15.6599 2.77001C17.7799 2.06001 19.5499 2.27001 20.6399 3.35001C21.7299 4.43001 21.9399 6.21001 21.2299 8.33001L18.3999 16.82C17.0699 20.8 15.3999 21.63 14.2199 21.63ZM7.63988 7.03001C4.85988 7.96001 3.86988 9.06001 3.86988 9.78001C3.86988 10.5 4.85988 11.6 7.63988 12.52L10.1599 13.36C10.3799 13.43 10.5599 13.61 10.6299 13.83L11.4699 16.35C12.3899 19.13 13.4999 20.12 14.2199 20.12C14.9399 20.12 16.0399 19.13 16.9699 16.35L19.7999 7.86001C20.3099 6.32001 20.2199 5.06001 19.5699 4.41001C18.9199 3.76001 17.6599 3.68001 16.1299 4.19001L7.63988 7.03001Z" fill="currentColor"></path>
-                  <path d="M10.11 14.4C9.92005 14.4 9.73005 14.33 9.58005 14.18C9.29005 13.89 9.29005 13.41 9.58005 13.12L13.16 9.53C13.45 9.24 13.93 9.24 14.22 9.53C14.51 9.82 14.51 10.3 14.22 10.59L10.64 14.18C10.5 14.33 10.3 14.4 10.11 14.4Z" fill="currentColor"></path>
-                </g>
-                <defs>
-                  <filter id="nu-shadow">
-                    <fedropshadow dx="0" dy="1" stdDeviation="0.6" flood-opacity="0.5"></fedropshadow>
-                  </filter>
-                </defs>
-              </svg>
-            </div>
-            <p>
-              <span style="--i:0">T</span><span style="--i:1">e</span><span style="--i:2">s</span><span style="--i:3">t</span><span style="--i:4">C</span><span style="--i:5">l</span><span style="--i:6">o</span><span style="--i:7">u</span><span style="--i:8">d</span>
-            </p>
-          </div>
-          <div class="nu-state nu-state--sent">
-            <div class="nu-icon">
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" height="1em" width="1em" stroke-width="0.5px" stroke="black">
-                <g style="filter: url(#nu-shadow)">
-                  <path fill="currentColor" d="M12 22.75C6.07 22.75 1.25 17.93 1.25 12C1.25 6.07 6.07 1.25 12 1.25C17.93 1.25 22.75 6.07 22.75 12C22.75 17.93 17.93 22.75 12 22.75ZM12 2.75C6.9 2.75 2.75 6.9 2.75 12C2.75 17.1 6.9 21.25 12 21.25C17.1 21.25 21.25 17.1 21.25 12C21.25 6.9 17.1 2.75 12 2.75Z"></path>
-                  <path fill="currentColor" d="M10.5795 15.5801C10.3795 15.5801 10.1895 15.5001 10.0495 15.3601L7.21945 12.5301C6.92945 12.2401 6.92945 11.7601 7.21945 11.4701C7.50945 11.1801 7.98945 11.1801 8.27945 11.4701L10.5795 13.7701L15.7195 8.6301C16.0095 8.3401 16.4895 8.3401 16.7795 8.6301C17.0695 8.9201 17.0695 9.4001 16.7795 9.6901L11.1095 15.3601C10.9695 15.5001 10.7795 15.5801 10.5795 15.5801Z"></path>
-                </g>
-              </svg>
-            </div>
-            <p>
-              <span style="--i:5">S</span><span style="--i:6">e</span><span style="--i:7">n</span><span style="--i:8">t</span>
-            </p>
-          </div>
-        </button>
-
-
+        <!-- Topbar is intentionally logo + clock only; all actions live in the bottom docks and slide sidebar. -->
 
         <!-- Spacer to push status to the right -->
         <div class="top-spacer" style="flex:1;"></div>
@@ -268,6 +201,7 @@
         <div class="stage" id="stage">
           <canvas id="pdfCanvas"></canvas>
           <canvas id="drawCanvas"></canvas>
+          <div id="mediaLayer" class="media-layer" aria-hidden="true"></div>
         </div>
       </div>
     </div>
@@ -276,7 +210,7 @@
 
     <aside class="right-sidebar pw-sidebar" id="rightSidebar" aria-label="Teacher sidebar" aria-hidden="true">
       <div class="sidebar-head pw-sidebar-topbar">
-        <button id="sidebarCloseBtn" class="top-icon-btn" aria-label="Close slide panel" title="Close" onclick="if(window.setSidebarOpen)window.setSidebarOpen(false); document.getElementById('rightSidebar')?.classList.remove('open');"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
+        <button id="sidebarCloseBtn" class="top-icon-btn" aria-label="Close slide panel" title="Close" onclick="if(window.setSidebarOpen)window.setSidebarOpen(false); document.getElementById('rightSidebar')?.classList.remove('open');"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></button>
         <div class="sidebar-title">
           <strong id="pwSidebarClassTitle">INFI-BOARD</strong>
           <span style="color:rgba(147,197,253,0.85); font-weight:800;">A product of INFI-VERSE</span>
@@ -312,21 +246,24 @@
 
         <section class="sidebar-panel" id="actionsPanel">
           <div class="utility-grid">
-            <button class="utility-card" id="saveClassBtn"><i data-lucide="save"></i><span>Save</span></button>
-            <button class="utility-card" id="exportBtn"><i data-lucide="file-text"></i><span>Export PDF</span></button>
-            <button class="utility-card" id="pngBtn"><i data-lucide="image"></i><span>Export PNG</span></button>
-            <button class="utility-card" id="fitScreenBtn"><i data-lucide="maximize"></i><span>Fit Screen</span></button>
-            <button class="utility-card" id="fitWidthBtn"><i data-lucide="expand"></i><span>Fit Width</span></button>
-            <button class="utility-card" id="zoomOutBtn"><i data-lucide="zoom-out"></i><span>Zoom Out</span></button>
-            <button class="utility-card" id="zoomInBtn"><i data-lucide="zoom-in"></i><span>Zoom In</span></button>
             <button class="utility-card" id="importBgBtn"><i data-lucide="image-plus"></i><span>Import BG</span></button>
             <input id="backgroundInput" class="hidden" type="file" accept="image/*" />
+            <button class="utility-card" id="customBgColorCard">
+              <i data-lucide="pipette"></i><span>Custom BG Colour</span>
+              <input type="color" id="customBgColorInput" class="utility-color-input" value="#ffffff" aria-label="Custom background colour" />
+            </button>
             <button class="utility-card" id="addImageSidebarBtn"><i data-lucide="image"></i><span>Add Image</span></button>
             <input id="imageFileInput" class="hidden" type="file" accept="image/*" />
+            <button class="utility-card" id="addMediaSidebarBtn"><i data-lucide="clapperboard"></i><span>Add Video / Audio</span></button>
+            <input id="mediaFileInput" class="hidden" type="file" accept="video/*,audio/*" />
+            <button class="utility-card" id="importPptxSidebarBtn"><i data-lucide="presentation"></i><span>Import PowerPoint</span></button>
+            <input id="pptxFileInput" class="hidden" type="file" accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation" />
             <button class="utility-card" id="whiteBoardBtn"><i data-lucide="square" style="color: #cbd5e1;"></i><span>White Board</span></button>
             <button class="utility-card" id="greenBoardBtn"><i data-lucide="square" style="color: #22c55e;"></i><span>Green Board</span></button>
             <button class="utility-card" id="blackBoardBtn"><i data-lucide="square" style="color: #1e293b;"></i><span>Black Board</span></button>
             <button class="utility-card" id="ruledBoardBtn"><i data-lucide="align-justify"></i><span>Ruled Board</span></button>
+            <button class="utility-card" id="gridBoardBtn"><i data-lucide="grid-3x3"></i><span>Grid Board</span></button>
+            <button class="utility-card" id="dotsBoardBtn"><i data-lucide="grid-2x2"></i><span>Dots Board</span></button>
           </div>
           <div style="padding: 14px; display: flex; flex-direction: column; gap: 12px; margin-top: 8px; border-top: 1px solid rgba(255,255,255,0.05);">
             <label class="control" style="display: flex; align-items: center; gap: 10px; color: #cbd5e1; font-size: 13px; font-weight: 600; cursor: pointer;">
@@ -337,10 +274,6 @@
               <input type="checkbox" id="fingerWrite" checked style="width:18px;height:18px;accent-color:#2563eb;cursor:pointer;" />
               Allow Finger Writing
             </label>
-            <button type="button" id="sidebarClearLocalDataBtn" style="margin-top: 4px; width: 100%; padding: 10px 12px; border-radius: 10px; background: linear-gradient(135deg, rgba(239, 68, 68, 0.2), rgba(185, 28, 28, 0.3)); border: 1px solid rgba(248, 113, 113, 0.4); color: #fecaca; font-weight: 700; font-size: 13px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: all 0.2s ease;">
-              <i data-lucide="trash-2" style="width: 16px; height: 16px;"></i>
-              <span>Clear All Local Data</span>
-            </button>
           </div>
         </section>
 
@@ -361,7 +294,6 @@
             <button class="utility-card" data-utility="dice"><i data-lucide="dice-5"></i><span>Dice / Random</span></button>
             <button class="utility-card" data-utility="grid"><i data-lucide="grid-3x3"></i><span>Graph / Grid</span></button>
             <button class="utility-card" data-utility="magnifier"><i data-lucide="search"></i><span>Magnifier Lens</span></button>
-            <button class="utility-card" data-utility="poll"><i data-lucide="bar-chart-3"></i><span>Quick Poll</span></button>
             <button class="utility-card" id="pwaInstallUtilityBtn"><i data-lucide="download"></i><span>Install App</span></button>
           </div>
         </section>
@@ -369,31 +301,33 @@
     </aside>
 
     <div class="bottom-docks" aria-label="Whiteboard controls">
-      <div class="glass-pill left-pill">
+      <div class="glass-pill left-pill" id="leftSlidePill">
         <button id="addBlankBtn" class="pill-action" title="Add matching blank page" aria-label="Add matching blank page"><i data-lucide="plus"></i></button>
         <button id="prevBtn" class="pill-action" title="Previous page" aria-label="Previous page"><i data-lucide="chevron-left"></i></button>
         <div id="pageBadge" class="page-badge" title="Current / Total slides">0 / 0</div>
         <button id="nextBtn" class="pill-action" title="Next page" aria-label="Next page"><i data-lucide="chevron-right"></i></button>
       </div>
 
-      <div class="glass-pill right-pill">
+      <!-- Main drawing tools: anchored at the exact bottom-centre of the screen. -->
+      <div class="glass-pill center-tools-pill" id="centerToolsPill">
         <button id="penBtn" class="tool-icon-btn active" title="Draw tools" aria-label="Draw tools"><i data-lucide="pen-line"></i></button>
-        <button id="laserBtn" class="tool-icon-btn" title="Laser Pointer" aria-label="Laser Pointer"><i data-lucide="wand-2"></i></button>
+        <button id="selectBtn" class="tool-icon-btn" title="Lasso Select" aria-label="Lasso Select"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 22a5 5 0 0 1-2-4c0-4 3-7 7-7 4 0 7 3 7 7 0 2-1 3-2 4"></path><path d="M12 11V3"></path><path d="m9 6 3-3 3 3"></path></svg></button>
+        <button id="laserBtn" class="tool-icon-btn" title="Laser Pointer" aria-label="Laser Pointer" style="display:none;"><i data-lucide="wand-2"></i></button>
         <button id="eraserBtn" class="tool-icon-btn" title="Eraser" aria-label="Eraser"><svg viewBox="0 0 24 24" width="22" height="22" fill="none"><rect x="3" y="6" width="18" height="12" rx="4" fill="white" stroke="#111" stroke-width="1.5"></rect><line x1="8" y1="7" x2="10" y2="17" stroke="#333" stroke-width="1.2"></line><line x1="12" y1="7" x2="14" y2="17" stroke="#333" stroke-width="1.2"></line><line x1="16" y1="7" x2="18" y2="17" stroke="#333" stroke-width="1.2"></line></svg></button>
-        <button id="selectBtn" class="tool-icon-btn" title="Select objects" aria-label="Select objects"><i data-lucide="mouse-pointer-2"></i></button>
         <button id="drawOverImgBtn" class="tool-icon-btn" title="Draw over image (select image first)" aria-label="Draw over image" style="display:none;" onclick="window.toggleDrawOverImageMode && window.toggleDrawOverImageMode()"><i data-lucide="pencil-line"></i></button>
-        <!-- AI toggle button removed as per user request -->
-        <!-- <button id="aiToggleDockBtn" class="tool-icon-btn" title="INFI-AI Assistant" aria-label="INFI-AI Assistant" style="background:linear-gradient(135deg, rgba(54,148,255,0.22), rgba(100,230,255,0.22)); border:1px solid rgba(100,230,255,0.4);" onclick="window.toggleAiSidebar && window.toggleAiSidebar()"><i data-lucide="sparkles" style="color:#64e6ff;"></i></button> -->
         <button id="googleSearchDockBtn" class="tool-icon-btn" title="Google & Web Search" aria-label="Google & Web Search"><i data-lucide="globe"></i></button>
-        <button id="smartMathDockBtn" class="tool-icon-btn" title="Smart Math & Formula Renderer" aria-label="Smart Math & Formula Renderer" onclick="window.openSmartMathModal && window.openSmartMathModal()" style="color:#38bdf8;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 22h20L2 2z"></path><path d="M6 18h8L6 10z"></path></svg></button>
-        
-        <button id="shapesBtn" class="tool-icon-btn" title="Shapes" aria-label="Shapes"><i data-lucide="shapes"></i></button>
-        <button id="lineBtn" class="tool-icon-btn" title="Lines and connectors" aria-label="Lines and connectors"><i data-lucide="corner-down-right"></i></button>
+        <button id="shapesBtn" class="tool-icon-btn" title="Shapes & Lines" aria-label="Shapes & Lines"><i data-lucide="shapes"></i></button>
         <button id="undoBtn" class="tool-icon-btn" title="Undo" aria-label="Undo"><i data-lucide="undo-2"></i></button>
         <button id="redoBtn" class="tool-icon-btn" title="Redo" aria-label="Redo"><i data-lucide="redo-2"></i></button>
-        <button id="historyBtn" class="tool-icon-btn" title="History" aria-label="History"><i data-lucide="clock"></i></button>
+        <button id="saveInfiCloudDockBtn" class="tool-icon-btn" title="Save to INFI-CLOUD" aria-label="Save to INFI-CLOUD"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 16.6A4.5 4.5 0 0 0 17.5 8.2a6 6 0 0 0-11.6 1.6A4 4 0 0 0 6.5 16.6"></path><path d="M12 12v8"></path><path d="m8.5 15.5 3.5-3.5 3.5 3.5"></path></svg></button>
         <button id="zoomLockBtn" class="tool-icon-btn" title="Lock Zoom" aria-label="Lock Zoom"><i data-lucide="lock"></i></button>
-        <button id="fullscreenBtn" class="tool-icon-btn" title="Full Screen" aria-label="Full Screen"><i data-lucide="maximize"></i></button>
+      </div>
+
+      <!-- Symbol-only utility bar, bottom-right corner. -->
+      <div class="glass-pill right-pill" id="rightSymbolBar">
+        <button id="openPdfDockBtn" class="tool-icon-btn" title="Open PDF" aria-label="Open PDF"><i data-lucide="file-input"></i></button>
+        <button id="exportPdfDockBtn" class="tool-icon-btn" title="Export PDF" aria-label="Export PDF"><i data-lucide="file-down"></i></button>
+        <button id="clearLocalDataDockBtn" class="tool-icon-btn" title="Clear Local Data" aria-label="Clear Local Data"><i data-lucide="database-backup"></i></button>
       </div>
     </div>
 
@@ -422,45 +356,173 @@
       </div>
     </div>
 
-    <div id="drawPopover" class="tool-popover hidden">
-      <div class="popover-tabs">
-        <button class="popover-tab active" data-draw-tab="pen">Pen</button>
-        <button class="popover-tab" data-draw-tab="pencil">Pencil</button>
-        <button class="popover-tab" data-draw-tab="highlighter">Highlighter</button>
-      </div>
-      <div class="popover-panel active" id="drawSettingsPanel">
-        <div class="quick-colors" id="quickColors">
-          <button class="quick-color-btn active" data-quick-color="#ff0000" style="background:#ff0000" title="Red" aria-label="Red"></button>
-          <button class="quick-color-btn" data-quick-color="#2563eb" style="background:#2563eb" title="Blue" aria-label="Blue"></button>
-          <button class="quick-color-btn" data-quick-color="#000000" style="background:#000000" title="Black" aria-label="Black"></button>
-          <button class="quick-color-btn" data-quick-color="#16a34a" style="background:#16a34a" title="Green" aria-label="Green"></button>
-          <button class="quick-color-btn" data-quick-color="#eab308" style="background:#eab308" title="Yellow" aria-label="Yellow"></button>
-          <button class="quick-color-btn" data-quick-color="#ea580c" style="background:#ea580c" title="Orange" aria-label="Orange"></button>
-          <button class="quick-color-btn" data-quick-color="#a855f7" style="background:#a855f7" title="Purple" aria-label="Purple"></button>
-          <button class="quick-color-btn" data-quick-color="#22d3ee" style="background:#22d3ee" title="Cyan" aria-label="Cyan"></button>
-          <button class="quick-color-btn" data-quick-color="#ffffff" style="background:#ffffff" title="White" aria-label="White"></button>
+    <!-- INFI-CLOUD upload progress overlay (Save to INFI-CLOUD dock button) -->
+    <div id="infiCloudUploadModal" class="infi-cloud-modal hidden" role="dialog" aria-modal="true" aria-label="Uploading to INFI-CLOUD">
+      <div class="icm-card">
+        <div class="icm-cloud" aria-hidden="true">
+          <svg viewBox="0 0 64 40" width="64" height="40"><path d="M50 38H14A11 11 0 0 1 13 16a16 16 0 0 1 30.6-3.4A11.5 11.5 0 0 1 50 38Z" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path><path d="M32 34V18" stroke="currentColor" stroke-width="3" stroke-linecap="round"></path><path d="m25 25 7-7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path></svg>
         </div>
-        <div class="field-row"><span>Color</span><input type="color" id="colorPicker" class="swatch-input" value="#ff0000" /></div>
-        <div class="field-row"><span>Size</span><input type="range" id="sizeSlider" min="1" max="46" value="6" /></div>
-        <div class="field-row"><span>Opacity</span><input type="range" id="drawOpacitySlider" min="8" max="100" value="100" /></div>
-        <div class="field-row stack">
-          <span>Brush</span>
-          <div class="option-grid">
-            <button class="option-btn active" data-brush="round">Round</button>
-            <button class="option-btn" data-brush="marker">Marker</button>
-            <button class="option-btn" data-brush="chinese">Chinese</button>
-            <button class="option-btn" data-brush="chalk">Chalk</button>
-          </div>
-          
-          
+        <div class="icm-check" id="infiCloudUploadCheck" aria-hidden="true">
+          <svg viewBox="0 0 52 52" width="52" height="52"><circle cx="26" cy="26" r="24" fill="none" stroke="currentColor" stroke-width="3"></circle><path fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" d="M14 27l8 8 16-16"></path></svg>
         </div>
+        <div class="icm-track"><div class="icm-fill" id="infiCloudUploadFill"></div></div>
+        <div class="icm-percent" id="infiCloudUploadPercent">0%</div>
+        <div class="icm-status" id="infiCloudUploadStatus">Compressing slides &amp; uploading PDF to INFI-CLOUD Telegram Channel...</div>
       </div>
     </div>
 
-    <div id="laserPopover" class="tool-popover hidden">
+    <div id="drawPopover" class="tool-popover paintbrush-popover hidden" role="dialog" aria-label="Drawing Tools Studio">
+      <!-- Row 1: Top Segmented Mode Bar & Close Button -->
+      <div class="pb-header draw-popover-top-bar">
+        <span class="pb-title sr-only" id="drawPopoverTitle" style="display:none;">Paintbrush</span>
+        <div class="draw-mode-pill" id="drawModePill" role="tablist" aria-label="Drawing tool modes">
+          <button type="button" class="draw-mode-tab active" data-draw-tab="pen" data-draw-mode="pen" role="tab" aria-selected="true">Pen</button>
+          <button type="button" class="draw-mode-tab" data-draw-tab="highlighter" data-draw-mode="highlighter" role="tab" aria-selected="false">Highlighter</button>
+          <button type="button" class="draw-mode-tab" data-draw-tab="laser" data-draw-mode="laser" role="tab" aria-selected="false">Laser</button>
+          <button type="button" class="draw-mode-tab" data-draw-tab="emoji" data-draw-mode="emoji" role="tab" aria-selected="false">Emojis</button>
+        </div>
+        <button type="button" class="pb-close pb-close-btn popover-close" id="drawPopoverCloseBtn" data-popover-close="1" aria-label="Close">&#10005;</button>
+      </div>
+
+      <div class="popover-panel active pb-body draw-studio-body" id="drawSettingsPanel">
+        <!-- Row 2: Expanded Color Swatches (18 vibrant circles) + HSV Wheel / Emojis Slot -->
+        <div class="draw-color-section draw-swatches-section pb-palette-box" id="drawColorSection">
+          <div class="quick-colors pb-color-grid" id="quickColors" role="group" aria-label="Color swatches">
+            <button type="button" class="quick-color-btn pb-color-tile active" data-quick-color="#ff0000" title="Red" aria-label="Red" style="background:#ff0000;"></button>
+            <button type="button" class="quick-color-btn pb-color-tile" data-quick-color="#2563eb" title="Royal Blue" aria-label="Royal Blue" style="background:#2563eb;"></button>
+            <button type="button" class="quick-color-btn pb-color-tile" data-quick-color="#000000" title="Black" aria-label="Black" style="background:#000000;"></button>
+            <button type="button" class="quick-color-btn pb-color-tile" data-quick-color="#16a34a" title="Forest Green" aria-label="Forest Green" style="background:#16a34a;"></button>
+            <button type="button" class="quick-color-btn pb-color-tile" data-quick-color="#eab308" title="Yellow" aria-label="Yellow" style="background:#eab308;"></button>
+            <button type="button" class="quick-color-btn pb-color-tile" data-quick-color="#ea580c" title="Orange" aria-label="Orange" style="background:#ea580c;"></button>
+            <button type="button" class="quick-color-btn pb-color-tile" data-quick-color="#a855f7" title="Purple" aria-label="Purple" style="background:#a855f7;"></button>
+            <button type="button" class="quick-color-btn pb-color-tile" data-quick-color="#06b6d4" title="Cyan" aria-label="Cyan" style="background:#06b6d4;"></button>
+            <button type="button" class="quick-color-btn pb-color-tile" data-quick-color="#ffffff" title="White" aria-label="White" style="background:#ffffff;"></button>
+            <button type="button" class="quick-color-btn pb-color-tile" data-quick-color="#ec4899" title="Pink" aria-label="Pink" style="background:#ec4899;"></button>
+            <button type="button" class="quick-color-btn pb-color-tile" data-quick-color="#84cc16" title="Lime" aria-label="Lime" style="background:#84cc16;"></button>
+            <button type="button" class="quick-color-btn pb-color-tile" data-quick-color="#14b8a6" title="Teal" aria-label="Teal" style="background:#14b8a6;"></button>
+            <button type="button" class="quick-color-btn pb-color-tile" data-quick-color="#f43f5e" title="Rose" aria-label="Rose" style="background:#f43f5e;"></button>
+            <button type="button" class="quick-color-btn pb-color-tile" data-quick-color="#6366f1" title="Indigo" aria-label="Indigo" style="background:#6366f1;"></button>
+            <button type="button" class="quick-color-btn pb-color-tile" data-quick-color="#facc15" title="Amber" aria-label="Amber" style="background:#facc15;"></button>
+            <button type="button" class="quick-color-btn pb-color-tile" data-quick-color="#a5f3fc" title="Light Cyan" aria-label="Light Cyan" style="background:#a5f3fc;"></button>
+            <button type="button" class="quick-color-btn pb-color-tile" data-quick-color="#94a3b8" title="Slate" aria-label="Slate" style="background:#94a3b8;"></button>
+            <button type="button" class="quick-color-btn pb-color-tile" data-quick-color="#fb7185" title="Coral" aria-label="Coral" style="background:#fb7185;"></button>
+            <!-- Custom HSV Color Wheel Trigger Button -->
+            <button type="button" class="quick-color-btn pb-color-tile pb-ring-btn" id="drawEyedropperBtn" data-open-color-ring="1" title="Colour wheel" aria-label="Open colour wheel" aria-expanded="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 22 4-1 11-11-3-3L3 18l-1 4Z"></path><path d="m14 6 3 3"></path><path d="M17 3l4 4"></path></svg>
+            </button>
+          </div>
+
+          <!-- Live Rectangular Swatch / Picker Trigger Row -->
+          <div class="draw-picker-row" id="drawLivePickerRow">
+            <div class="draw-live-swatch" id="drawLiveColorSwatch" style="background:#ff0000;" role="button" tabindex="0" title="Custom color preview" aria-label="Custom color preview"></div>
+            <span class="draw-color-label" id="drawLiveColorLabel">#FF0000</span>
+            <button type="button" class="draw-picker-trigger" id="drawCustomPickerBtn">Custom Color</button>
+            <input type="color" id="drawCustomColorInput" value="#ff0000" aria-label="Custom color picker" />
+          </div>
+
+          <!-- Emoji stamp slot (mutually exclusive with swatches) -->
+          <div id="drawPopoverEmojiSlot" class="pb-emoji-slot"></div>
+
+          <!-- HSV colour ring panel -->
+          <div class="pb-ring hidden" id="pbColorRing" role="dialog" aria-label="Colour wheel">
+            <div class="pb-ring-dial" id="pbRingDial">
+              <i class="pb-ring-center" id="pbRingSwatch"></i>
+              <span class="pb-ring-knob" id="pbRingKnob"></span>
+              <span class="pb-ring-badge" id="pbColorName">Rose</span>
+            </div>
+            <input type="range" class="pb-ring-value" id="pbRingValue" min="12" max="100" value="100" aria-label="Brightness" />
+            <button type="button" class="pb-ring-pick" id="pbRingPickBtn">Pick from board</button>
+          </div>
+        </div>
+
+        <!-- Row 3: Sleek Labeled Sliders -->
+        <div class="draw-sliders-section draw-sliders-container" id="drawSlidersSection">
+          <!-- Size Slider Row -->
+          <div class="draw-slider-row field-row" id="drawSizeRow">
+            <span class="draw-slider-label">Size</span>
+            <input type="range" id="sizeSlider" class="pb-slider" min="1" max="46" value="6" aria-label="Stroke thickness" />
+            <span class="draw-slider-val" id="drawSizeValueText">6px</span>
+            <span class="pb-preview-wrap"><canvas id="drawSizePreview" width="36" height="36" aria-hidden="true"></canvas></span>
+          </div>
+
+          <!-- Opacity Slider Row (hidden when in Laser mode) -->
+          <div class="draw-slider-row field-row" id="drawOpacityRow">
+            <span class="draw-slider-label">Opacity</span>
+            <input type="range" id="opacitySlider" class="pb-slider" min="5" max="100" value="100" aria-label="Stroke opacity" />
+            <span class="draw-slider-val" id="drawOpacityValueText">100%</span>
+          </div>
+
+          <!-- Laser Time Slider Row (visible when Laser mode is active) -->
+          <div class="draw-slider-row field-row" id="drawLaserTimeRow" style="display:none;">
+            <span class="draw-slider-label">Laser Time</span>
+            <input type="range" id="laserTimeSlider" class="pb-slider" min="200" max="4000" step="100" value="800" aria-label="Laser trail duration" />
+            <span class="draw-slider-val" id="drawLaserTimeValueText">800ms</span>
+          </div>
+
+          <!-- Hidden helper slider for direct laser size sync -->
+          <input type="range" id="laserSizeSlider" class="hidden" min="2" max="60" value="20" aria-label="Laser size" style="display:none;" />
+        </div>
+
+        <!-- Row 4: Enlarged Brush Cards Grid (6 cards) -->
+        <div class="draw-brush-cards-grid pb-brush-tray" id="pbBrushTray" role="group" aria-label="Brush style">
+          <!-- 1. Pen (Smooth solid pen) -->
+          <button type="button" class="pb-brush pb-brush-card active" data-brush="pen" data-tool="pen" title="Smooth Pen" aria-label="Smooth Pen">
+            <div class="brush-card-icon">
+              <svg viewBox="0 0 24 44" aria-hidden="true"><rect x="9" y="2" width="6" height="24" rx="2" fill="#0284c7"></rect><rect x="10" y="2" width="2" height="24" fill="#38bdf8"></rect><rect x="8.5" y="26" width="7" height="4" rx="1" fill="#94a3b8"></rect><polygon points="9,30 12,42 15,30" fill="#cbd5e1"></polygon><polygon points="11,36 12,42 13,36" fill="#0284c7"></polygon></svg>
+            </div>
+            <span class="brush-card-label pb-brush-label">Pen</span>
+          </button>
+
+          <!-- 2. Flat Brush -->
+          <button type="button" class="pb-brush pb-brush-card" data-brush="flat" data-tool="pen" title="Flat brush" aria-label="Flat brush">
+            <div class="brush-card-icon">
+              <svg viewBox="0 0 24 44" aria-hidden="true"><rect x="10.5" y="1" width="3" height="12" rx="1.5" fill="#334155"></rect><rect x="8" y="12" width="8" height="6" rx="2" fill="#cbd5e1"></rect><rect x="7" y="17" width="10" height="9" rx="2" fill="#475569"></rect><polygon points="7,26 6,42 18,42 17,26" fill="#0ea5e9"></polygon><polygon points="7,26 6,42 12,42 12,26" fill="#38bdf8"></polygon></svg>
+            </div>
+            <span class="brush-card-label pb-brush-label">Flat Brush</span>
+          </button>
+
+          <!-- 3. Marker -->
+          <button type="button" class="pb-brush pb-brush-card" data-brush="marker" data-tool="highlighter" title="Marker" aria-label="Marker">
+            <div class="brush-card-icon">
+              <svg viewBox="0 0 24 44" aria-hidden="true"><rect x="6" y="1" width="12" height="21" rx="3" fill="#a855f7"></rect><rect x="6" y="1" width="4" height="21" rx="2" fill="#c084fc"></rect><rect x="8" y="22" width="8" height="6" fill="#64748b"></rect><polygon points="8,28 10,41 17,41 16,28" fill="#e2e8f0"></polygon><polygon points="10,41 12,38 16,41" fill="#a855f7"></polygon></svg>
+            </div>
+            <span class="brush-card-label pb-brush-label">Marker</span>
+          </button>
+
+          <!-- 4. Chinese -->
+          <button type="button" class="pb-brush pb-brush-card" data-brush="chinese" data-tool="pen" title="Chinese brush" aria-label="Chinese brush">
+            <div class="brush-card-icon">
+              <svg viewBox="0 0 24 44" aria-hidden="true"><rect x="10.6" y="0" width="2.8" height="15" fill="#0f172a"></rect><rect x="8" y="14" width="8" height="5" rx="2" fill="#94a3b8"></rect><path d="M8.6 19 C8.6 27 9.5 32 12 43 C14.5 32 15.4 27 15.4 19 Z" fill="#78350f"></path><path d="M10.6 19 C10.6 27 11 33 12 40 C13 33 13.4 27 13.4 19 Z" fill="#a16207"></path></svg>
+            </div>
+            <span class="brush-card-label pb-brush-label">Chinese</span>
+          </button>
+
+          <!-- 5. Chalk -->
+          <button type="button" class="pb-brush pb-brush-card" data-brush="chalk" data-tool="pen" title="Chalk" aria-label="Chalk">
+            <div class="brush-card-icon">
+              <svg viewBox="0 0 24 44" aria-hidden="true"><rect x="5" y="4" width="14" height="38" rx="3" fill="#e2e8f0"></rect><rect x="5" y="4" width="14" height="8" rx="3" fill="#94a3b8"></rect><rect x="7" y="4" width="3" height="38" rx="2" fill="#f8fafc"></rect></svg>
+            </div>
+            <span class="brush-card-label pb-brush-label">Chalk</span>
+          </button>
+
+          <!-- 6. Laser -->
+          <button type="button" class="pb-brush pb-brush-card" data-brush="laser" data-tool="laser" title="Laser pointer" aria-label="Laser pointer">
+            <div class="brush-card-icon">
+              <svg viewBox="0 0 24 44" aria-hidden="true"><rect x="8.5" y="4" width="7" height="26" rx="3.5" fill="#334155"></rect><rect x="9.5" y="10" width="5" height="12" rx="1" fill="#1e293b"></rect><circle cx="12" cy="16" r="2" fill="#ef4444"></circle><polygon points="10,30 12,35 14,30" fill="#64748b"></polygon><line x1="12" y1="35" x2="12" y2="43" stroke="#ef4444" stroke-width="2" stroke-linecap="round"></line><circle cx="12" cy="43" r="2" fill="#ef4444"></circle></svg>
+            </div>
+            <span class="brush-card-label pb-brush-label">Laser</span>
+          </button>
+        </div>
+
+        <!-- Hidden backward-compatibility elements -->
+        <button type="button" id="drawPopoverLassoBtn" class="hidden" style="display:none;" aria-hidden="true"></button>
+      </div>
+    </div>
+
+    <div id="laserPopover" class="tool-popover hidden" style="display:none;">
       <div class="field-row"><span>Color</span><input type="color" id="laserColorPicker" class="swatch-input" value="#ef4444" /></div>
-      <div class="field-row"><span>Size</span><input type="range" id="laserSizeSlider" min="2" max="60" value="20" /></div>
-      <div class="field-row"><span>Time (ms)</span><input type="range" id="laserTimeSlider" min="200" max="4000" value="800" /></div>
+      <div class="field-row"><span>Size</span><input type="range" id="legacyLaserSizeSlider" min="2" max="60" value="20" /></div>
+      <div class="field-row"><span>Time (ms)</span><input type="range" id="legacyLaserTimeSlider" min="200" max="4000" value="800" /></div>
     </div>
 
     <div id="eraserPopover" class="tool-popover hidden">
@@ -480,20 +542,17 @@
       </div>
       <div class="field-row"><span>Color</span><input type="color" id="shapeColorPicker" class="swatch-input" value="#38bdf8" /></div>
       <div class="field-row"><span>Stroke</span><input type="range" id="shapeSizeSlider" min="1" max="28" value="5" /></div>
+      <div class="field-row"><span>Opacity</span><input type="range" id="shapeOpacitySlider" min="5" max="100" value="100" /></div>
       <div class="popover-panel active" id="shape2dPanel">
-        <div style="margin-bottom:8px; display:flex; gap:6px;">
-          <button type="button" id="popoverAddImageBtn" style="flex:1; padding:8px 10px; border-radius:8px; background:rgba(56,189,248,0.15); border:1px solid rgba(56,189,248,0.3); color:#38bdf8; font-weight:700; font-size:11.5px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:5px;"><i data-lucide="image"></i> Add Image</button>
-          <button type="button" id="popoverPollBtn" style="flex:1; padding:8px 10px; border-radius:8px; background:rgba(168,85,247,0.15); border:1px solid rgba(168,85,247,0.3); color:#c084fc; font-weight:700; font-size:11.5px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:5px;"><i data-lucide="bar-chart-3"></i> Quick Poll</button>
-        </div>
         <div class="option-grid">
-          <button class="option-btn active" data-shape="line">Line</button>
+
           <button class="option-btn" data-shape="rectangle">Rectangle</button>
           <button class="option-btn" data-shape="square">Square</button>
           <button class="option-btn" data-shape="circle">Circle</button>
           <button class="option-btn" data-shape="ellipse">Ellipse</button>
           <button class="option-btn" data-shape="triangle">Triangle</button>
           <button class="option-btn" data-shape="polygon">Polygon</button>
-          <button class="option-btn" data-shape="arrow">Arrow</button>
+
         </div>
       </div>
       <div class="popover-panel" id="shape3dPanel">
@@ -507,70 +566,22 @@
       </div>
     </div>
 
-    <div id="linePopover" class="tool-popover hidden">
-      <div class="field-row"><span>Color</span><input type="color" id="lineColorPicker" class="swatch-input" value="#38bdf8" /></div>
-      <div class="field-row"><span>Stroke</span><input type="range" id="lineSizeSlider" min="1" max="28" value="4" /></div>
-      <div class="option-grid">
-        <button class="option-btn active" data-line-style="straight">Straight</button>
-        <button class="option-btn" data-line-style="dashed">Dashed</button>
-        <button class="option-btn" data-line-style="dotted">Dotted</button>
-        <button class="option-btn" data-line-style="arrow">Arrow</button>
-        <button class="option-btn" data-line-style="connector">Connector</button>
-      </div>
-    </div>
+          <!-- Quick Poll Panel v2 -->
 
-    <!-- Quick Poll Panel v2 -->
-    <div id="pollBackdrop"></div>
-    <div id="pollPanel">
-      <div class="poll-head">
-        <strong>📊 Quick Poll</strong>
-        <div style="display:flex;align-items:center;gap:8px;">
-          <span id="pollStatusBadge" class="poll-status poll-status-ready">Ready</span>
-          <button id="pollPanelClose" class="poll-head-close" title="Close" onclick="const p=document.getElementById('pollPanel'); if(p){p.classList.remove('open'); p.classList.add('hidden');}">&times;</button>
-        </div>
-      </div>
-      <div class="poll-body">
-        <div class="poll-timer-btns" id="pollTimerBtns">
-          <button class="poll-timer-btn" data-secs="30">30s</button>
-          <button class="poll-timer-btn" data-secs="45">45s</button>
-          <button class="poll-timer-btn" data-secs="60">60s</button>
-          <button class="poll-timer-btn" data-secs="90">90s</button>
-          <button class="poll-timer-btn" data-secs="0">Timeless</button>
-        </div>
-        <div class="poll-timer-display" id="pollTimerDisplay">
-          <div class="poll-timer-value" id="pollTimerValue">&mdash;</div>
-          <div class="poll-timer-label" id="pollTimerLabel">select timer to start</div>
-        </div>
-        <div class="poll-voting" id="pollVotingArea"></div>
-        <div class="poll-total" id="pollTotalVotes">Total votes: <span>0</span></div>
-        <div class="poll-actions">
-          <button class="poll-btn-end" id="pollEndBtn" disabled>◼ End</button>
-          <button class="poll-btn-reset" id="pollResetBtn">↺ Reset</button>
-        </div>
-        <button class="poll-toggle-results" id="pollToggleResults" style="display:none;">📊 Results</button>
-        <div class="poll-results" id="pollResultsArea" style="display:none;"></div>
-        <div class="poll-pin-row">
-          <input type="checkbox" id="pollPinCheck" />
-          <label for="pollPinCheck">Pin Poll to Board</label>
-        </div>
-      </div>
-    </div>
-    <!-- Pinned Poll Card -->
-    <div id="pollPinnedCard">
-      <div class="pinned-poll-head" id="pinnedPollHead">
-        <strong>📊 Poll</strong>
-        <span class="pinned-poll-timer" id="pinnedPollTimer"></span>
-      </div>
-      <div class="pinned-poll-body">
-        <div class="poll-voting" id="pinnedPollVoting"></div>
-        <div class="poll-total" id="pinnedPollTotal" style="display:none;">Total: <span>0</span></div>
-        <div class="poll-results" id="pinnedPollResults" style="display:none;"></div>
-      </div>
-    </div>
-
-    
-
-
+          <script>
+          (function () {
+            const palette = (typeof editorPresetColors !== "undefined" ? editorPresetColors : []);
+            if (!palette.length) return;
+            const container = document.getElementById("quickColors");
+            if (!container) return;
+            container.innerHTML = palette.map(function (color) {
+              const isWhite = /^#fff(fee)?$/i.test(color);
+              const isBlack = /^#000*$/.test(color) || /^#111827$/i.test(color);
+              const border = isWhite ? "1px solid #94a3b8" : (isBlack ? "1px solid #334155" : "");
+              return '<button type="button" class="quick-color-btn" data-quick-color="' + color + '" style="background:' + color + (border ? "; " + border : "") + '" title="' + color + '" aria-label="' + color + '"></button>';
+            }).join("");
+          })();
+          </script>
     <div id="widgetLayer" class="widget-layer"></div>
     <div id="drawOverModeBanner">🖊 Draw Over Image Mode — Tap button again or press Esc to exit</div>
   </div>
@@ -585,6 +596,22 @@
   <script src="js/pdf/pdf-loader.js"></script>
   <script src="js/annotation/canvas-engine.js"></script>
   <script src="js/ui/thumbnails.js"></script>
+  <script>
+  window.addEventListener('error', (event) => {
+    const msg = [
+      event.message,
+      event.filename || '',
+      'line ' + (event.lineno || '?'),
+      event.error ? String(event.error.stack || '') : ''
+    ].filter(Boolean).join(' | ');
+    try {
+      navigator.sendBeacon(
+        window.location.origin + '/__infi-runtime-errors__',
+        new TextEncoder().encode(msg)
+      );
+    } catch (e) {}
+  });
+  </script>
 <script src="js/app.js"></script>
 </body>
 </html>

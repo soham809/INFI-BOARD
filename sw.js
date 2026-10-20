@@ -1,19 +1,30 @@
 // INFI-BOARD Service Worker - Optimized Cache Eviction & Offline Support
-const CACHE_NAME = 'infi-board-v4';
+const CACHE_NAME = 'infi-board-v5';
 const CDN_CACHE = 'infi-cdn-cache-v1';
 const MAX_CDN_ITEMS = 50; // Storage limit for CDN cache to prevent bloat on 2GB/4GB Android devices
 
 const PRECACHE_ASSETS = [
-  '/',
-  '/index.html',
-  '/ai.html',
-  '/env.js',
-  '/css/performance.css',
-  '/css/app.css',
-  '/css/onboarding.css',
-  '/css/animations.css',
-  '/js/app.js',
-  'https://i.ibb.co/BV19TXLZ/fcad1795-a6a5-4c3e-92af-e678f47ef903.png'
+  './',
+  './index.html',
+  './env.js',
+  './assets/logo-512.png',
+  './assets/logo-192.png',
+  './assets/logo.png',
+  './assets/INFI-BOARD.png',
+  './css/performance.css',
+  './css/app.css',
+  './css/onboarding.css',
+  './css/animations.css',
+  './js/app.js',
+  './js/utils/constants.js',
+  './js/utils/helpers.js',
+  './js/performance/dom-cache.js',
+  './js/performance/memory-manager.js',
+  './js/utils/storage.js',
+  './js/pdf/pdf-cache.js',
+  './js/pdf/pdf-loader.js',
+  './js/annotation/canvas-engine.js',
+  './js/ui/thumbnails.js'
 ];
 
 // Helper to limit cache size

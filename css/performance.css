@@ -31,7 +31,7 @@ body.perf-mode .card,
 body.perf-mode .btn,
 body.perf-mode .top-datetime,
 body.perf-mode .fullscreen-datetime {
-  box-shadow: 0 2px 6px rgba(0,0,0,0.4) !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4) !important;
   background-image: none !important;
 }
 
@@ -44,7 +44,6 @@ body.perf-mode .class-open-splash {
 body.perf-mode .co-card,
 body.perf-mode .topbar,
 body.perf-mode .right-sidebar,
-body.perf-mode .tool-popover,
 body.perf-mode .app-dialog,
 body.perf-mode .history-panel,
 body.perf-mode .object-editor,
@@ -178,4 +177,306 @@ body.fullscreen-active .top-datetime-left {
 
 body.fullscreen-active .fullscreen-datetime {
   display: inline-flex;
+}
+
+/* Disable expensive background blur orbs in performance mode */
+body.perf-mode .glass-ambient-orbs,
+body.is-low-spec .glass-ambient-orbs {
+  display: none !important;
+}
+
+/* Popover cards must stay fully opaque with a real drop shadow, even though the
+   global perf-mode rules above strip box-shadow / backdrop-filter / filter.
+   The four anchored tool popovers (Pen/Laser/Eraser/Shapes) are solid light
+   studio panels; the object-editor popovers (Fill/Border/Width/More) stay dark
+   slate. Pointer arrows are border-based, so they survive the reset unchanged. */
+body.perf-mode .editor-popover {
+  background: #0f172a !important;
+  background-color: #0f172a !important;
+  background-image: none !important;
+  border: 1px solid rgba(148, 163, 184, 0.42) !important;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+body.perf-mode .editor-popover {
+  z-index: 9999 !important;
+}
+
+/* ============================================================
+   Note-3 shell re-assertions (this file loads last, so it wins
+   equal-specificity ties against the global perf-mode strips).
+   Restore sleek dark glassmorphic pill bottom docks and unified
+   solid dark studio popovers (#111827 body + #090d16 header +
+   #1e293b inner frames).
+   ============================================================ */
+body.perf-mode .bottom-docks .glass-pill {
+  background: rgba(15, 23, 42, 0.9) !important;
+  background-image: none !important;
+  backdrop-filter: blur(16px) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-radius: 20px !important;
+  bottom: 12px !important;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55) !important;
+  border-bottom: none !important;
+  animation: none !important;
+  will-change: auto !important;
+}
+
+body.perf-mode .bottom-docks .tool-icon-btn,
+body.perf-mode .bottom-docks .pill-action {
+  background: rgba(255, 255, 255, 0.06) !important;
+  background-image: none !important;
+  color: #e2e8f0 !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  border-radius: 12px !important;
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+body.perf-mode .bottom-docks .tool-icon-btn.active,
+body.perf-mode .bottom-docks .pill-action.active,
+body.perf-mode #zoomLockBtn.active,
+body.perf-mode #saveInfiCloudDockBtn.active {
+  background: linear-gradient(
+    135deg,
+    rgba(56, 189, 248, 0.28),
+    rgba(99, 102, 241, 0.38)
+  ) !important;
+  background-image: none !important;
+  border: 1.5px solid #38bdf8 !important;
+  color: #ffffff !important;
+  border-radius: 12px !important;
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.4) !important;
+  transform: none !important;
+  z-index: 20 !important;
+}
+
+body.perf-mode .bottom-docks .page-badge {
+  background-image: none !important;
+  background-color: #0f172a !important;
+  color: #e2e8f0 !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28) !important;
+}
+
+/* ---- Paintbrush studio popover in Performance Mode ---- */
+body.perf-mode #drawPopover,
+body.perf-mode #drawPopover.paintbrush-popover {
+  width: min(380px, calc(100vw - 20px)) !important;
+  max-width: calc(100vw - 20px) !important;
+  max-height: none !important;
+  background: #1e222d !important;
+  background-color: #1e222d !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.14) !important;
+  border-radius: 18px !important;
+  padding: 12px 14px !important;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.75) !important;
+  color: #f8fafc !important;
+  overflow: visible !important;
+  overflow-y: visible !important;
+  overflow-x: hidden !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+}
+
+body.perf-mode #drawPopover:not(.hidden),
+body.perf-mode #drawPopover.paintbrush-popover:not(.hidden) {
+  display: flex !important;
+}
+
+body.perf-mode #drawPopover.hidden,
+body.perf-mode #shapePopover.hidden,
+body.perf-mode #eraserPopover.hidden,
+body.perf-mode #laserPopover.hidden,
+body.perf-mode .tool-popover.hidden {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+body.perf-mode #drawPopover:not([data-mode="laser"]) #drawLaserTimeRow {
+  display: none !important;
+}
+
+body.perf-mode #drawPopover:not([data-mode="laser"]) #drawOpacityRow {
+  display: flex !important;
+}
+
+body.perf-mode #drawPopover[data-mode="laser"] #drawLaserTimeRow {
+  display: flex !important;
+}
+
+body.perf-mode #drawPopover[data-mode="laser"] #drawOpacityRow {
+  display: none !important;
+}
+
+body.perf-mode #drawPopover[data-mode="emoji"] #drawOpacityRow,
+body.perf-mode #drawPopover[data-mode="emoji"] #drawLaserTimeRow {
+  display: none !important;
+}
+
+body.perf-mode #drawPopover.paintbrush-popover::after,
+body.perf-mode #drawPopover::after {
+  border-top-color: #1e222d !important;
+}
+
+body.perf-mode #drawPopover.paintbrush-popover.below::after,
+body.perf-mode #drawPopover.below::after {
+  border-bottom-color: #1e222d !important;
+}
+
+body.perf-mode #drawPopover .draw-brush-cards-grid,
+body.perf-mode #drawPopover .draw-brush-grid,
+body.perf-mode #drawPopover .pb-brush-tray {
+  display: grid !important;
+  grid-template-columns: repeat(3, 1fr) !important;
+  gap: 8px !important;
+  height: auto !important;
+  max-height: none !important;
+}
+
+body.perf-mode #drawPopover .draw-brush-card,
+body.perf-mode #drawPopover .pb-brush {
+  width: 100% !important;
+  min-height: 64px !important;
+  height: 64px !important;
+  max-height: 64px !important;
+  padding: 6px !important;
+  gap: 3px !important;
+  border-radius: 14px !important;
+}
+
+body.perf-mode #drawPopover .draw-brush-card.active,
+body.perf-mode #drawPopover .pb-brush.active {
+  background: rgba(56, 189, 248, 0.22) !important;
+  border: 1.5px solid #38bdf8 !important;
+}
+
+body.perf-mode #drawPopover .quick-color-btn.active,
+body.perf-mode #drawPopover .pb-color-tile.active {
+  box-shadow: 0 0 0 2.5px #1e222d, 0 0 0 4.5px #ffffff !important;
+}
+
+body.perf-mode .tool-popover,
+body.perf-mode .editor-popover {
+  z-index: 2147482500 !important;
+}
+
+/* ---- Eraser / Laser / Shapes studio panels ---- */
+body.perf-mode .tool-popover:not(.paintbrush-popover) {
+  background: #111827 !important;
+  background-color: #111827 !important;
+  background-image: none !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.16) !important;
+  border-radius: 18px !important;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.8) !important;
+  color: #f8fafc !important;
+  overflow: visible !important;
+}
+
+body.perf-mode .tool-popover:not(.paintbrush-popover)::after {
+  border-top-color: #111827 !important;
+}
+
+body.perf-mode .tool-popover:not(.paintbrush-popover).below::after {
+  border-bottom-color: #111827 !important;
+  border-top-color: transparent !important;
+}
+
+body.perf-mode .tool-popover:not(.paintbrush-popover) .tool-popover-header {
+  background: #090d16 !important;
+  background-color: #090d16 !important;
+  background-image: none !important;
+}
+
+body.perf-mode .tool-popover:not(.paintbrush-popover) .tool-popover-title {
+  color: #ffffff !important;
+  text-shadow: none !important;
+}
+
+body.perf-mode .tool-popover:not(.paintbrush-popover) .tool-popover-close {
+  background: rgba(148, 163, 184, 0.24) !important;
+  background-image: none !important;
+  border-color: rgba(226, 232, 240, 0.34) !important;
+  color: #f8fafc !important;
+}
+
+body.perf-mode .tool-popover:not(.paintbrush-popover) .field-row,
+body.perf-mode .tool-popover:not(.paintbrush-popover) .option-grid,
+body.perf-mode #shapePopover .infi-shape-tabs,
+body.perf-mode #shapePopover .infi-icon-only-grid,
+body.perf-mode #eraserPopover > div[style] {
+  background: #1e293b !important;
+  background-color: #1e293b !important;
+  background-image: none !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+body.perf-mode .tool-popover:not(.paintbrush-popover) .option-btn,
+body.perf-mode #shapePopover .infi-icon-shape-btn {
+  background: rgba(226, 232, 240, 0.1) !important;
+  background-image: none !important;
+  border-color: rgba(226, 232, 240, 0.24) !important;
+  color: #e8eefc !important;
+}
+
+body.perf-mode .tool-popover:not(.paintbrush-popover) .option-btn.active,
+body.perf-mode #shapePopover .infi-icon-shape-btn.active,
+body.perf-mode #shapePopover .infi-shape-tab-btn.active {
+  background: #38bdf8 !important;
+  background-image: none !important;
+  border-color: #7dd3fc !important;
+  color: #0b1220 !important;
+}
+
+body.perf-mode #eraserPopover #clearSlideBtn {
+  background: #dc2626 !important;
+  background-image: none !important;
+  border-color: #f87171 !important;
+  color: #ffffff !important;
+}
+
+/* ---- INFI-CLOUD upload overlay ---- */
+body.perf-mode .infi-cloud-modal .icm-card {
+  background: #f1f5f9 !important;
+  background-color: #f1f5f9 !important;
+  background-image: none !important;
+  border: 1.5px solid #cbd5e1 !important;
+  box-shadow: 0 22px 60px rgba(2, 6, 23, 0.6) !important;
+}
+
+body.perf-mode .infi-cloud-modal .icm-cloud,
+body.perf-mode .infi-cloud-modal .icm-check {
+  background-image: none !important;
+}
+
+body.perf-mode .infi-cloud-modal .icm-cloud {
+  animation: icmCloudBob 1.5s ease-in-out infinite !important;
+}
+
+body.perf-mode .infi-cloud-modal.done .icm-check {
+  animation: icmPop 0.4s ease-out !important;
+}
+
+body.perf-mode .infi-cloud-modal .icm-fill {
+  background-image: linear-gradient(90deg, #0ea5e9, #38bdf8) !important;
+}
+
+body.perf-mode .infi-cloud-modal.done .icm-fill {
+  background-image: linear-gradient(90deg, #16a34a, #22c55e) !important;
+}
+
+body.perf-mode #drawPopover input[type="range"],
+body.perf-mode #shapePopover input[type="range"],
+body.perf-mode #eraserPopover input[type="range"],
+body.perf-mode .editor-popover input[type="range"] {
+  padding: 0 !important;
+  margin: 0 !important;
+  height: 8px !important;
+  -webkit-appearance: none !important;
+  appearance: none !important;
 }

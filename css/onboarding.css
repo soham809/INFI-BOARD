@@ -57,22 +57,19 @@
 }
 
 .co-logo-icon {
-  width: clamp(44px, 7vh, 62px);
-  height: clamp(44px, 7vh, 62px);
-  margin: 0 auto clamp(6px, 1vh, 14px);
-  border-radius: clamp(14px, 2vw, 20px);
-  padding: 5px;
-  background:
-    radial-gradient(circle at 50% 42%, rgba(34, 211, 238, 0.18), transparent 68%),
-    #06080d;
+  width: clamp(75px, 12vh, 110px);
+  height: clamp(56px, 9vh, 82px);
+  margin: 0 auto clamp(6px, 1.2vh, 16px);
+  border-radius: 0;
+  padding: 0;
+  background: transparent !important;
   display: grid;
   place-items: center;
-  box-shadow:
-    0 10px 40px rgba(37, 99, 235, 0.38),
-    0 0 0 1px rgba(34, 211, 238, 0.22);
+  box-shadow: none !important;
+  border: none !important;
   animation: co-logoPulse 2s ease-in-out infinite;
-  will-change: transform, box-shadow;
-  overflow: hidden;
+  will-change: transform;
+  overflow: visible;
 }
 
 .co-logo-icon svg {
