@@ -35,7 +35,20 @@
 <body>
 
   <!-- NEW UI: Classroom Onboarding Container -->
-  <div id="classroomOnboarding"></div>
+  <div id="classroomOnboarding" class="co-hidden hidden" style="display:none !important;"></div>
+  <script>
+    (function () {
+      var ob = document.getElementById("classroomOnboarding");
+      if (ob && !ob.children.length) {
+        ob.className = "co-hidden hidden";
+        ob.style.display = "none";
+      }
+      var app = document.querySelector(".app");
+      if (app) {
+        app.classList.remove("co-locked", "hidden");
+      }
+    })();
+  </script>
 
   <div id="classOpenSplash" class="class-open-splash hidden" aria-hidden="true">
     <div class="class-open-splash-inner" role="status" aria-live="polite">

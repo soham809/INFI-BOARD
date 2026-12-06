@@ -10,7 +10,9 @@ if ("serviceWorker" in navigator) {
     // Only register if sw.js exists (APK builds will include it)
     fetch("./sw.js", { method: "HEAD" })
       .then((r) => {
-        if (r.ok) navigator.serviceWorker.register("./sw.js");
+        // Registration can be refused outright (private/incognito-like profiles,
+        // permission denied); it must never surface as an unhandled rejection.
+        if (r.ok) navigator.serviceWorker.register("./sw.js").catch(() => {});
       })
       .catch(() => {}); // silently ignore if no SW file
   });
@@ -153,6 +155,22 @@ const TelegramCoordSync = (() => {
 
 window.TelegramCoordSync = TelegramCoordSync;
 (async () => {
+  // Early safety unblock: immediately ensure onboarding overlay doesn't block the screen
+  const earlyOnboarding = document.getElementById("classroomOnboarding");
+  if (earlyOnboarding && !earlyOnboarding.children.length) {
+    earlyOnboarding.classList.add("co-hidden", "hidden");
+    earlyOnboarding.style.display = "none";
+  }
+  const earlyApp = document.querySelector(".app");
+  if (earlyApp) {
+    earlyApp.classList.remove("co-locked", "hidden");
+    earlyApp.style.display = "";
+  }
+  const earlyStage = document.getElementById("stage");
+  if (earlyStage) {
+    earlyStage.classList.remove("hidden");
+  }
+
   async function loadExternalScript(src) {
     if ([...document.scripts].some((script) => script.src === src)) return;
     await new Promise((resolve, reject) => {
@@ -165,7 +183,11 @@ window.TelegramCoordSync = TelegramCoordSync;
     });
   }
 
-  await Promise.all([
+  // allSettled, not all: a blocked/offline CDN must not reject here. This
+  // whole body is one async IIFE with no .catch, so a rejection would skip
+  // boot(), every listener and all DOM wiring below — a permanently blank
+  // board. The consumers below already guard for a missing global.
+  const externalLoads = await Promise.allSettled([
     loadExternalScript(
       "https://unpkg.com/pdfjs-dist@3.11.174/build/pdf.min.js",
     ),
@@ -174,6 +196,19 @@ window.TelegramCoordSync = TelegramCoordSync;
       "https://unpkg.com/lucide@latest/dist/umd/lucide.min.js",
     ),
   ]);
+  const failedLibraries = externalLoads
+    .map((result, index) =>
+      result.status === "rejected"
+        ? ["PDF reader", "PDF export", "icons"][index]
+        : null,
+    )
+    .filter(Boolean);
+  if (failedLibraries.length) {
+    console.warn(
+      "External libraries unavailable:",
+      failedLibraries.join(", "),
+    );
+  }
 
   /* ============================================
    NEW UI: Classroom Onboarding
@@ -813,6 +848,11 @@ window.TelegramCoordSync = TelegramCoordSync;
     },
   };
 
+  const PDFJS_VERSION = "3.11.174";
+  const PDFJS_CDN_BASE = `https://unpkg.com/pdfjs-dist@${PDFJS_VERSION}/`;
+  const PDFJS_CMAP_URL = `${PDFJS_CDN_BASE}cmaps/`;
+  const PDFJS_STANDARD_FONT_URL = `${PDFJS_CDN_BASE}standard_fonts/`;
+
   const pdfjsLib = window.pdfjsLib || window["pdfjs-dist/build/pdf"];
   if (pdfjsLib && pdfjsLib.GlobalWorkerOptions) {
     pdfjsLib.GlobalWorkerOptions.workerSrc =
@@ -912,24 +952,6 @@ window.TelegramCoordSync = TelegramCoordSync;
     window.addEventListener("keydown", ask, { once: true });
   })();
 
-  // Smart shape snapping: restore persisted toggle on startup
-  const SMART_SHAPE_STORAGE_KEY = "infiboard_smart_shape_v1";
-  (function initSmartShapeToggle() {
-    const cb = document.getElementById("smartShapeRecognition");
-    if (!cb) return;
-    try {
-      cb.checked = localStorage.getItem(SMART_SHAPE_STORAGE_KEY) === "1";
-    } catch (e) {}
-    cb.addEventListener("change", () => {
-      try {
-        localStorage.setItem(SMART_SHAPE_STORAGE_KEY, cb.checked ? "1" : "0");
-      } catch (e) {}
-      setStatus(
-        cb.checked ? "Smart shape snapping on" : "Smart shape snapping off",
-      );
-    });
-  })();
-
   const jsPDF = window.jspdf?.jsPDF;
 
   const INFI_CLOUD_BOT_TOKEN = "8973519144:AAGKTXndghKvJfFVyshzySZkhuRb8Kmv5Q4";
@@ -968,9 +990,10 @@ window.TelegramCoordSync = TelegramCoordSync;
   const backgroundInput = document.getElementById("backgroundInput");
 
   const pdfCtx = pdfCanvas.getContext("2d");
+  // desynchronized can promote the ink layer to an opaque hardware overlay on
+  // some Android/WebView/smart-board GPUs, painting #pdfCanvas black.
   const drawCtx = drawCanvas.getContext("2d", {
     alpha: true,
-    desynchronized: true,
   });
 
   const strokesBaseCanvas =
@@ -1075,11 +1098,43 @@ window.TelegramCoordSync = TelegramCoordSync;
 
   let pdfDoc = null;
   let pdfBuffer = null;
-  let currentPdfBlobUrl = null;
   let currentPdfName = "";
   let sessionId = "";
   let pageItems = [];
   let currentIndex = 0;
+
+  // pdf.js reads Blob URLs through the worker's fetch, which cross-origin
+  // workers and mobile WebViews can block or truncate. Hand it the bytes
+  // directly instead, and point it at the CDN for CJK cMaps / base-14 fonts.
+  function openPdfDocumentFromBuffer(buffer = pdfBuffer) {
+    if (!pdfjsLib) {
+      return Promise.reject(
+        new Error("PDF engine unavailable — reload once you are online"),
+      );
+    }
+    if (!buffer) return Promise.reject(new Error("No PDF bytes available"));
+    const data = new Uint8Array(buffer.slice(0));
+    const previousDoc = pdfDoc;
+    // Only one document may stay live, but the previous one is released *after*
+    // the replacement parses successfully. Destroying it up front would leave
+    // the board pointing at a dead document whenever a file fails to open.
+    return pdfjsLib
+      .getDocument({
+        data,
+        cMapUrl: PDFJS_CMAP_URL,
+        cMapPacked: true,
+        standardFontDataUrl: PDFJS_STANDARD_FONT_URL,
+      })
+      .promise.then((doc) => {
+        pdfDoc = doc;
+        return Promise.resolve()
+          .then(() => previousDoc && previousDoc.destroy())
+          .catch((e) => {
+            console.warn("Previous PDF destroy failed", e);
+          })
+          .then(() => doc);
+      });
+  }
 
   let activeDrawTool = "pen";
   try {
@@ -2023,6 +2078,25 @@ window.TelegramCoordSync = TelegramCoordSync;
     if (popover) popover.classList.add("hidden");
   }
   window.clearCurrentSlideContent = clearCurrentSlideContent;
+  // Read-only view of the current slide's objects, bottom layer first.
+  window.infiGetPageObjects = () =>
+    pageStrokes().map((stroke) => {
+      const b = getObjectBounds(stroke) || {};
+      return {
+        id: stroke.id,
+        kind: stroke.kind || "pen",
+        color: stroke.color,
+        strokeColor: stroke.strokeColor,
+        groupId: stroke.groupId || null,
+        locked: !!stroke.locked,
+        flipX: !!stroke.flipX,
+        x: +(b.x ?? 0).toFixed(2),
+        y: +(b.y ?? 0).toFixed(2),
+        w: +(b.width ?? 0).toFixed(2),
+        h: +(b.height ?? 0).toFixed(2),
+      };
+    });
+  window.infiGetSelection = () => getSelectedObjects().map((o) => o.id);
 
   // ============================================
   // 🚪 ROBUST ALL-CLOSE-BUTTONS BINDER
@@ -2040,22 +2114,6 @@ window.TelegramCoordSync = TelegramCoordSync;
         id: "historyCloseBtn",
         action: () => {
           document.getElementById("historyPanel")?.classList.add("hidden");
-        },
-      },
-      {
-        id: "pollPanelClose",
-        action: () => {
-          const p = document.getElementById("pollPanel");
-          if (p) {
-            p.classList.remove("open");
-            p.classList.add("hidden");
-          }
-        },
-      },
-      {
-        id: "aiQuizCloseBtn",
-        action: () => {
-          document.getElementById("aiQuizModal")?.classList.remove("open");
         },
       },
       {
@@ -2225,29 +2283,31 @@ window.TelegramCoordSync = TelegramCoordSync;
           clip-path: none !important;
         }
 
-        /* 2. Force Object Edit Toolbar (#objectEditToolbar) to be a Sleek Vertical Pill on the RIGHT of the selected object */
+        /* 2. Force Object Edit Toolbar (#objectEditToolbar) to be Note 5 Sleek Horizontal Pill */
         #objectEditToolbar.object-editor {
           position: fixed !important;
           transform: none !important;
           translate: none !important;
           margin: 0 !important;
           display: flex !important;
-          flex-direction: column !important;
+          flex-direction: row !important;
           align-items: center !important;
-          justify-content: flex-start !important;
-          gap: 5px !important;
-          width: 44px !important;
-          min-width: 44px !important;
-          max-width: 44px !important;
-          height: auto !important;
-          padding: 8px 4px !important;
+          justify-content: center !important;
+          gap: 6px !important;
+          width: auto !important;
+          min-width: auto !important;
+          max-width: calc(100vw - 24px) !important;
+          height: 46px !important;
+          min-height: 46px !important;
+          max-height: 46px !important;
+          padding: 5px 8px !important;
           border-radius: 14px !important;
-          background: #0f172a !important;
+          background: #1e222d !important;
           backdrop-filter: none !important;
           -webkit-backdrop-filter: none !important;
           contain: none !important;
-          border: 1.5px solid rgba(56, 189, 248, 0.35) !important;
-          box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65), 0 0 14px rgba(56, 189, 248, 0.18) !important;
+          border: 1.5px solid rgba(255, 255, 255, 0.16) !important;
+          box-shadow: 0 12px 30px rgba(0, 0, 0, 0.65) !important;
           z-index: 2147482500 !important;
           pointer-events: auto !important;
           opacity: 1 !important;
@@ -2269,10 +2329,11 @@ window.TelegramCoordSync = TelegramCoordSync;
           display: none !important;
         }
         #objectEditToolbar .editor-divider {
-          width: 28px !important;
-          height: 1px !important;
-          margin: 3px 0 !important;
-          background: rgba(255, 255, 255, 0.15) !important;
+          width: 1px !important;
+          min-width: 1px !important;
+          height: 24px !important;
+          margin: 0 3px !important;
+          background: rgba(255, 255, 255, 0.16) !important;
         }
         #objectEditToolbar .editor-icon-btn {
           width: 36px !important;
@@ -2288,6 +2349,7 @@ window.TelegramCoordSync = TelegramCoordSync;
           justify-content: center !important;
           cursor: pointer !important;
           touch-action: manipulation !important;
+          border: 1px solid transparent !important;
           transition: background 0.12s ease, transform 0.12s ease, color 0.12s ease !important;
         }
         #objectEditToolbar .editor-icon-btn:hover,
@@ -2308,14 +2370,48 @@ window.TelegramCoordSync = TelegramCoordSync;
           height: 20px !important;
           border-radius: 50% !important;
           box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4) !important;
-          border: 2px solid rgba(255, 255, 255, 0.7) !important;
+          border: 2px solid rgba(255, 255, 255, 0.85) !important;
         }
         /* Editor popovers (Fill / Border / Width / More) are positioned by JS
-           (positionEditorPopover) as fixed cards anchored beside the clicked
-           icon, with high z-index and touch-friendly controls. */
+           (positionEditorPopover) as fixed cards anchored above or below the horizontal
+           editor pill, with high z-index and touch-friendly controls. */
         .editor-popover {
           z-index: 2147482501 !important;
           touch-action: manipulation !important;
+          background: #1e222d !important;
+          border: 1.5px solid rgba(255, 255, 255, 0.16) !important;
+          box-shadow: 0 14px 34px rgba(0, 0, 0, 0.65) !important;
+          border-radius: 14px !important;
+        }
+        .editor-popover::after {
+          content: "" !important;
+          position: absolute !important;
+          width: 0 !important;
+          height: 0 !important;
+          pointer-events: none !important;
+        }
+        .editor-popover.flip-up::after,
+        .editor-popover:not(.flip-down)::after {
+          bottom: -8px !important;
+          top: auto !important;
+          left: var(--arrow-x, 50%) !important;
+          right: auto !important;
+          transform: translateX(-50%) !important;
+          border-left: 8px solid transparent !important;
+          border-right: 8px solid transparent !important;
+          border-top: 8px solid #1e222d !important;
+          border-bottom: 0 !important;
+        }
+        .editor-popover.flip-down::after {
+          top: -8px !important;
+          bottom: auto !important;
+          left: var(--arrow-x, 50%) !important;
+          right: auto !important;
+          transform: translateX(-50%) !important;
+          border-left: 8px solid transparent !important;
+          border-right: 8px solid transparent !important;
+          border-bottom: 8px solid #1e222d !important;
+          border-top: 0 !important;
         }
         .editor-swatch, .editor-btn {
           touch-action: manipulation !important;
@@ -2524,8 +2620,8 @@ window.TelegramCoordSync = TelegramCoordSync;
 
   function setupCustomColorPickerInteractions() {
     const colorInput = ensureDrawCustomColorInput();
-    if (colorInput && colorInput.dataset.wired !== "1") {
-      colorInput.dataset.wired = "1";
+    if (colorInput && colorInput.dataset?.wired !== "1") {
+      if (colorInput.dataset) colorInput.dataset.wired = "1";
       colorInput.addEventListener("input", (e) => {
         handleCustomColorInput(e.target.value);
       });
@@ -2535,14 +2631,14 @@ window.TelegramCoordSync = TelegramCoordSync;
     }
 
     const pickerBtn = document.getElementById("drawCustomPickerBtn");
-    if (pickerBtn && pickerBtn.dataset.wired !== "1") {
-      pickerBtn.dataset.wired = "1";
+    if (pickerBtn && pickerBtn.dataset?.wired !== "1") {
+      if (pickerBtn.dataset) pickerBtn.dataset.wired = "1";
       pickerBtn.addEventListener("click", openDrawCustomColorPicker);
     }
 
     const liveSwatch = document.getElementById("drawLiveColorSwatch");
-    if (liveSwatch && liveSwatch.dataset.wired !== "1") {
-      liveSwatch.dataset.wired = "1";
+    if (liveSwatch && liveSwatch.dataset?.wired !== "1") {
+      if (liveSwatch.dataset) liveSwatch.dataset.wired = "1";
       liveSwatch.addEventListener("click", openDrawCustomColorPicker);
       liveSwatch.addEventListener("keydown", (e) => {
         if (e.key === "Enter" || e.key === " ") {
@@ -4604,14 +4700,45 @@ window.TelegramCoordSync = TelegramCoordSync;
     }
   }
 
-  function writeLocalFallbackStore(store) {
-    try {
-      localStorage.setItem(LOCAL_FALLBACK_STORAGE_KEY, JSON.stringify(store));
-      return true;
-    } catch (error) {
-      console.warn("INFI-BOARD: localStorage fallback save failed", error);
-      return false;
+  // One localStorage key holds sessions + history + inlined PDF bytes, and the
+  // origin budget is ~5 MB. A couple of large PDFs therefore push every later
+  // session write over the edge; drop the biggest, least critical payload first
+  // instead of silently keeping an outdated board.
+  function shrinkFallbackStore(store, level) {
+    const next = Object.assign({}, store);
+    // fallbackUpsert prepends, so the newest record is always index 0.
+    if (level >= 1) next.files = (store.files || []).slice(0, 1);
+    if (level >= 2) {
+      next.files = [];
+      next.history = (store.history || []).slice(0, 20);
+      next.sessions = (store.sessions || []).slice(0, 3);
     }
+    if (level >= 3) {
+      next.history = [];
+      next.sessions = (store.sessions || []).slice(0, 1);
+    }
+    return next;
+  }
+
+  function writeLocalFallbackStore(store) {
+    for (let level = 0; level <= 3; level++) {
+      const candidate = level === 0 ? store : shrinkFallbackStore(store, level);
+      try {
+        localStorage.setItem(LOCAL_FALLBACK_STORAGE_KEY, JSON.stringify(candidate));
+        if (level > 0) {
+          console.warn(
+            "INFI-BOARD: localStorage fallback trimmed to level " + level,
+          );
+        }
+        return true;
+      } catch (error) {
+        if (level === 3) {
+          console.warn("INFI-BOARD: localStorage fallback save failed", error);
+          return false;
+        }
+      }
+    }
+    return false;
   }
 
   function fallbackUpsert(collection, record, limit = 80) {
@@ -4741,37 +4868,31 @@ window.TelegramCoordSync = TelegramCoordSync;
     if (!force && now - lastEmergencySnapshotWrite < 2000) return;
     lastEmergencySnapshotWrite = now;
 
-    try {
+    const serialize = (keepAllPages) => {
       const snapshot = cloneForStorage(session);
+      // Undo history is what makes this payload big enough to worry about;
+      // the annotations themselves are the work we are trying to survive with.
       snapshot.annotationHistory = {};
       snapshot.redoHistory = {};
-      if (isPerfMode() && !force) {
+      if (!keepAllPages) {
         const pageId = snapshot.pageItems?.[snapshot.currentIndex || 0]?.id;
         snapshot.annotations =
           pageId && snapshot.annotations?.[pageId]
             ? { [pageId]: snapshot.annotations[pageId] }
             : {};
       }
-      localStorage.setItem(
-        LOCAL_EMERGENCY_SESSION_KEY,
-        JSON.stringify(snapshot),
-      );
+      return JSON.stringify(snapshot);
+    };
+
+    try {
+      // Full board first, even in performance mode: this snapshot is the only
+      // durable thing the unload handler can write, and dropping the other
+      // pages' ink here silently deleted work whenever the async IndexedDB
+      // flush was cut off by the page tearing down.
+      localStorage.setItem(LOCAL_EMERGENCY_SESSION_KEY, serialize(true));
     } catch {
       try {
-        const compact = cloneForStorage(session);
-        compact.annotationHistory = {};
-        compact.redoHistory = {};
-        if (isPerfMode()) {
-          const pageId = compact.pageItems?.[compact.currentIndex || 0]?.id;
-          compact.annotations =
-            pageId && compact.annotations?.[pageId]
-              ? { [pageId]: compact.annotations[pageId] }
-              : {};
-        }
-        localStorage.setItem(
-          LOCAL_EMERGENCY_SESSION_KEY,
-          JSON.stringify(compact),
-        );
+        localStorage.setItem(LOCAL_EMERGENCY_SESSION_KEY, serialize(false));
       } catch {
         // IndexedDB remains the primary store for very large boards.
       }
@@ -4923,7 +5044,16 @@ window.TelegramCoordSync = TelegramCoordSync;
         !existing ||
         (emergency.updatedAt || 0) >= (existing.updatedAt || 0)
       ) {
-        remoteState.sessions.set(emergency.id, emergency);
+        // The emergency snapshot trims undo history to stay small, so merging it
+        // over the durable copy must not throw that history away with the ink.
+        const pick = (field) =>
+          Object.keys(emergency[field] || {}).length
+            ? emergency[field]
+            : existing?.[field] || {};
+        remoteState.sessions.set(emergency.id, Object.assign({}, existing, emergency, {
+          annotationHistory: pick("annotationHistory"),
+          redoHistory: pick("redoHistory"),
+        }));
       }
       rememberLastLocalSession(emergency);
     }
@@ -5020,11 +5150,8 @@ window.TelegramCoordSync = TelegramCoordSync;
         session.pdfLocalFileKey,
       ).catch(() => null);
       if (localBuffer) {
-        if (currentPdfBlobUrl) URL.revokeObjectURL(currentPdfBlobUrl);
         pdfBuffer = cloneArrayBuffer(localBuffer);
-        const blob = new Blob([pdfBuffer], { type: "application/pdf" });
-        currentPdfBlobUrl = URL.createObjectURL(blob);
-        pdfDoc = await pdfjsLib.getDocument(currentPdfBlobUrl).promise;
+        pdfDoc = await openPdfDocumentFromBuffer();
         currentPdfLocalFileKey = session.pdfLocalFileKey;
         pdfLocalDirty = false;
         return true;
@@ -5294,11 +5421,8 @@ window.TelegramCoordSync = TelegramCoordSync;
     const response = await fetch(fileUrl);
     if (!response.ok) throw new Error("INFI-CLOUD PDF download failed");
     const arrayBuffer = await response.arrayBuffer();
-    if (currentPdfBlobUrl) URL.revokeObjectURL(currentPdfBlobUrl);
     pdfBuffer = arrayBuffer;
-    const blob = new Blob([pdfBuffer], { type: "application/pdf" });
-    currentPdfBlobUrl = URL.createObjectURL(blob);
-    pdfDoc = await pdfjsLib.getDocument(currentPdfBlobUrl).promise;
+    pdfDoc = await openPdfDocumentFromBuffer();
     markCurrentPdfForLocalSave(currentPdfName || "INFI-CLOUD PDF");
     clearThumbnailCaches();
     if (!pageItems.length) {
@@ -5747,7 +5871,26 @@ window.TelegramCoordSync = TelegramCoordSync;
     currentPdfLocalFileKey = "";
     pdfLocalDirty = false;
     pdfBuffer = null;
+    const staleDoc = pdfDoc;
     pdfDoc = null;
+    if (staleDoc) {
+      // Without this the outgoing document's worker and its full byte copy
+      // stay reachable whenever a classroom switch leaves the board without a
+      // PDF (openPdfDocumentFromBuffer only covers the re-open case).
+      Promise.resolve()
+        .then(() => staleDoc.destroy())
+        .catch(() => {});
+    }
+    // Media Blob URLs are only revoked by the single-delete path, so switching
+    // or importing classrooms accumulated one live URL per image/video slide.
+    for (const mediaId of [...mediaObjectUrls.keys()]) releaseMediaUrl(mediaId);
+    for (const [, el] of [...mediaElements.entries()]) {
+      try {
+        el.pause && el.pause();
+      } catch (e) {}
+      el.remove();
+    }
+    mediaElements.clear();
     pageItems = [];
     annotations = {};
     annotationHistory = {};
@@ -5907,27 +6050,30 @@ window.TelegramCoordSync = TelegramCoordSync;
 
   fileInput.onchange = async (event) => {
     const file = event.target.files[0];
+    // Release the picker immediately. Leaving the old FileList in place means
+    // re-choosing the same file after a failed attempt never fires "change".
+    fileInput.value = "";
     if (!file) return;
 
     beginPdfLoadingSplash("Opening PDF...");
     try {
+      const arrayBuffer = await file.arrayBuffer();
+      // Parse the candidate before touching the board: a corrupt, encrypted or
+      // truncated file must not destroy the session that is already on screen.
+      const doc = await openPdfDocumentFromBuffer(arrayBuffer);
+
+      opened = true;
       clearPdfRenderMemory();
       clearThumbnailCaches();
+      pdfBuffer = arrayBuffer;
       currentPdfName = file.name;
       sessionId = createId("session");
       classNameInput.value =
         classNameInput.value.trim() || file.name.replace(/\.pdf$/i, "");
-
-      const arrayBuffer = await file.arrayBuffer();
-      if (currentPdfBlobUrl) URL.revokeObjectURL(currentPdfBlobUrl);
-      pdfBuffer = arrayBuffer;
-      currentPdfBlobUrl = URL.createObjectURL(file);
       markCurrentPdfForLocalSave(file.name);
 
-      pdfDoc = await pdfjsLib.getDocument(currentPdfBlobUrl).promise;
-
       pageItems = [];
-      for (let i = 1; i <= pdfDoc.numPages; i++) {
+      for (let i = 1; i <= doc.numPages; i++) {
         pageItems.push({
           id: sessionId + "_pdf_" + i,
           type: "pdf",
@@ -5949,10 +6095,12 @@ window.TelegramCoordSync = TelegramCoordSync;
       await renderThumbnails();
     } catch (err) {
       console.error("Failed to open PDF:", err);
-      setStatus("Failed to open PDF");
-    } finally {
       endPdfLoadingSplash();
+      setStatus("Failed to open PDF");
+      // Keep the previous document, pages and ink exactly as they were.
+      return;
     }
+    endPdfLoadingSplash();
 
     await ensureCurrentPdfSavedLocally();
     if (!pdfLocalDirty) pdfBuffer = null;
@@ -6023,6 +6171,7 @@ window.TelegramCoordSync = TelegramCoordSync;
   let _pdfOffscreenCanvas = null;
   let _pdfOffscreenCtx = null;
   let _activePdfRenderTask = null; // track running pdf.js render task
+  let _pdfCancelRetryTimer = null; // one pending repaint after a cancelled render
   // Phase 3: Virtual PDF Rendering Engine (Current, Previous, Next page window)
   const _pdfPageRenderCache = new Map();
   const _pdfLoadedPageObjects = new Map(); // Store PDF.js page handles for page.cleanup()
@@ -6054,13 +6203,18 @@ window.TelegramCoordSync = TelegramCoordSync;
       }
     }
 
-    // Call page.cleanup() on evicted PDF page objects
-    for (const [pageNum, pageObj] of _pdfLoadedPageObjects.entries()) {
-      if (!validPageNums.has(pageNum)) {
-        try {
-          if (typeof pageObj.cleanup === "function") pageObj.cleanup();
-        } catch {}
-        _pdfLoadedPageObjects.delete(pageNum);
+    // Call page.cleanup() on evicted PDF page objects.
+    // Skipped while a render is still in flight: cleanup releases the
+    // resources the running task is reading, and the next page turn gets
+    // another chance to reclaim them.
+    if (!_activePdfRenderTask) {
+      for (const [pageNum, pageObj] of _pdfLoadedPageObjects.entries()) {
+        if (!validPageNums.has(pageNum)) {
+          try {
+            if (typeof pageObj.cleanup === "function") pageObj.cleanup();
+          } catch {}
+          _pdfLoadedPageObjects.delete(pageNum);
+        }
       }
     }
   }
@@ -6138,6 +6292,9 @@ window.TelegramCoordSync = TelegramCoordSync;
       _activePdfRenderTask = null;
     }
     clearPdfPageRenderCache();
+    // Page handles belong to the document being replaced; keeping them would
+    // hand _virtualizePdfCache proxies from the old PDF.
+    _pdfLoadedPageObjects.clear();
     if (typeof strokeImageCache !== "undefined" && strokeImageCache.clear) {
       for (const key of strokeImageCache.keys()) {
         if (typeof key === "string" && key.startsWith("blob:")) {
@@ -6151,6 +6308,10 @@ window.TelegramCoordSync = TelegramCoordSync;
     _releaseCanvasMemory(_pdfOffscreenCanvas);
     _pdfOffscreenCanvas = null;
     _pdfOffscreenCtx = null;
+    if (_pdfCancelRetryTimer) {
+      clearTimeout(_pdfCancelRetryTimer);
+      _pdfCancelRetryTimer = null;
+    }
     pdfRenderToken++;
   }
 
@@ -6174,6 +6335,10 @@ window.TelegramCoordSync = TelegramCoordSync;
     setStatus("Rendering PDF page...");
     const page = await pdfDoc.getPage(item.pdfPage);
     if (token !== pdfRenderToken || currentItem()?.id !== item.id) return false; // page changed while loading
+    // Tracked so _virtualizePdfCache can actually call page.cleanup() on the
+    // pages it evicts; without this the map stayed empty and every page ever
+    // rendered kept its font/operator resources for the whole session.
+    _pdfLoadedPageObjects.set(item.pdfPage, page);
 
     const baseViewport = page.getViewport({ scale: 1 });
 
@@ -6224,7 +6389,11 @@ window.TelegramCoordSync = TelegramCoordSync;
     const cached = _touchPdfCache(cacheKey);
     if (cached?.canvas) {
       resizeStage(boardW, boardH);
-      pdfCtx.clearRect(0, 0, pdfCanvas.width, pdfCanvas.height);
+      pdfCtx.save();
+      pdfCtx.setTransform(1, 0, 0, 1, 0, 0);
+      pdfCtx.fillStyle = "#ffffff";
+      pdfCtx.fillRect(0, 0, pdfCanvas.width, pdfCanvas.height);
+      pdfCtx.restore();
       pdfCtx.drawImage(cached.canvas, 0, 0, boardW, boardH);
       setStatus("Ready");
       return true;
@@ -6242,6 +6411,16 @@ window.TelegramCoordSync = TelegramCoordSync;
       _pdfOffscreenCanvas.width = canvasW;
       _pdfOffscreenCanvas.height = canvasH;
     }
+    _pdfOffscreenCtx.save();
+    _pdfOffscreenCtx.setTransform(1, 0, 0, 1, 0, 0);
+    _pdfOffscreenCtx.fillStyle = "#ffffff";
+    _pdfOffscreenCtx.fillRect(
+      0,
+      0,
+      _pdfOffscreenCanvas.width,
+      _pdfOffscreenCanvas.height,
+    );
+    _pdfOffscreenCtx.restore();
     _pdfOffscreenCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     // Suppress canvas shadow in performance mode (saves GPU work)
@@ -6253,13 +6432,23 @@ window.TelegramCoordSync = TelegramCoordSync;
     const renderTask = page.render({
       canvasContext: _pdfOffscreenCtx,
       viewport,
+      background: "rgb(255,255,255)",
     });
     _activePdfRenderTask = renderTask;
 
     try {
       await renderTask.promise;
     } catch (e) {
-      if (e && e.name === "RenderingCancelledException") return false; // cancelled, skip
+      if (e && e.name === "RenderingCancelledException") {
+        // A resize (e.g. returning from the system file picker) cancelled this
+        // paint mid-flight, which would leave #pdfCanvas blank. Repaint once.
+        if (_pdfCancelRetryTimer) clearTimeout(_pdfCancelRetryTimer);
+        _pdfCancelRetryTimer = setTimeout(() => {
+          _pdfCancelRetryTimer = null;
+          if (currentItem()?.id === item.id) renderCurrentPage();
+        }, 150);
+        return false; // cancelled, skip
+      }
       throw e;
     } finally {
       if (_activePdfRenderTask === renderTask) _activePdfRenderTask = null;
@@ -6270,7 +6459,11 @@ window.TelegramCoordSync = TelegramCoordSync;
     _storePdfPageCache(cacheKey, _pdfOffscreenCanvas);
 
     resizeStage(boardW, boardH);
-    pdfCtx.clearRect(0, 0, pdfCanvas.width, pdfCanvas.height);
+    pdfCtx.save();
+    pdfCtx.setTransform(1, 0, 0, 1, 0, 0);
+    pdfCtx.fillStyle = "#ffffff";
+    pdfCtx.fillRect(0, 0, pdfCanvas.width, pdfCanvas.height);
+    pdfCtx.restore();
     pdfCtx.drawImage(_pdfOffscreenCanvas, 0, 0, boardW, boardH);
 
     setStatus("Ready");
@@ -7132,12 +7325,33 @@ window.TelegramCoordSync = TelegramCoordSync;
     return pageStrokes().filter((stroke) => ids.has(stroke.id));
   }
 
+  // Axis-aligned box that actually contains the object as drawn: rotation and
+  // flips happen around the object centre, so the stored (local) box is only
+  // correct while the object is untransformed.
+  function getDrawnObjectBounds(stroke, w, h) {
+    const bounds = getObjectBounds(stroke, w, h);
+    if (!bounds) return null;
+    const rotation = (Number(stroke.rotation) || 0) * (Math.PI / 180);
+    if (!rotation && !stroke.flipX && !stroke.flipY) return bounds;
+    const cx = bounds.x + bounds.width / 2;
+    const cy = bounds.y + bounds.height / 2;
+    const cos = Math.abs(Math.cos(rotation));
+    const sin = Math.abs(Math.sin(rotation));
+    const hw = bounds.width / 2;
+    const hh = bounds.height / 2;
+    const rw = hw * cos + hh * sin;
+    const rh = hw * sin + hh * cos;
+    return { x: cx - rw, y: cy - rh, width: rw * 2, height: rh * 2 };
+  }
+
   function getSelectionBounds(
     w = drawCanvas.clientWidth,
     h = drawCanvas.clientHeight,
   ) {
     return unionBounds(
-      getSelectedObjects().map((stroke) => getObjectBounds(stroke, w, h)),
+      getSelectedObjects().map((stroke) =>
+        getDrawnObjectBounds(stroke, w, h),
+      ),
     );
   }
 
@@ -7238,7 +7452,8 @@ window.TelegramCoordSync = TelegramCoordSync;
       s: { x: cx, y: y2 },
       sw: { x: x1, y: y2 },
       w: { x: x1, y: cy },
-      rotate: { x: x2 + 14, y: y1 - 14 },
+      // Note 5 style: rotate handle at top-center, 28px above the 'n' handle
+      rotate: { x: cx, y: y1 - 28 },
     };
   }
 
@@ -7288,13 +7503,90 @@ window.TelegramCoordSync = TelegramCoordSync;
     return inside;
   }
 
+  function strokeIntersectsPathSegments(stroke, pathPoints, slashTol, w, h) {
+    if (!pathPoints || pathPoints.length === 0) return false;
+    if (pathPoints.length === 1) {
+      return strokeHitTest(stroke, pathPoints[0], slashTol);
+    }
+
+    // Freehand ink / strokes with points
+    if (stroke.points && stroke.points.length > 0) {
+      const sPts = stroke.points;
+      if (sPts.length === 1) {
+        for (let i = 0; i < pathPoints.length - 1; i++) {
+          if (distanceToSegment(sPts[0], pathPoints[i], pathPoints[i + 1]) <= slashTol) {
+            return true;
+          }
+        }
+        return false;
+      }
+      // Check each segment of the stroke against each segment of the path
+      for (let i = 0; i < pathPoints.length - 1; i++) {
+        const p1 = pathPoints[i];
+        const p2 = pathPoints[i + 1];
+        for (let j = 0; j < sPts.length - 1; j++) {
+          const s1 = sPts[j];
+          const s2 = sPts[j + 1];
+          if (linesIntersect(p1, p2, s1, s2)) return true;
+          if (
+            distanceToSegment(s1, p1, p2) <= slashTol ||
+            distanceToSegment(s2, p1, p2) <= slashTol ||
+            distanceToSegment(p1, s1, s2) <= slashTol ||
+            distanceToSegment(p2, s1, s2) <= slashTol
+          ) {
+            return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    // Straight line or arrow
+    if (
+      (stroke.kind === "line" || stroke.shape === "line" || stroke.shape === "arrow") &&
+      stroke.start && stroke.end
+    ) {
+      const s1 = stroke.start;
+      const s2 = stroke.end;
+      for (let i = 0; i < pathPoints.length - 1; i++) {
+        const p1 = pathPoints[i];
+        const p2 = pathPoints[i + 1];
+        if (linesIntersect(p1, p2, s1, s2)) return true;
+        if (
+          distanceToSegment(s1, p1, p2) <= slashTol ||
+          distanceToSegment(s2, p1, p2) <= slashTol ||
+          distanceToSegment(p1, s1, s2) <= slashTol ||
+          distanceToSegment(p2, s1, s2) <= slashTol
+        ) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    // Shapes, Images, and Text: check tight intersection against core boundary
+    const bounds = getObjectBounds(stroke, w, h);
+    if (!bounds) return false;
+
+    // Test each path segment against the object bounds / edges
+    for (let i = 0; i < pathPoints.length - 1; i++) {
+      const p1Px = { x: pathPoints[i].x * w, y: pathPoints[i].y * h };
+      const p2Px = { x: pathPoints[i + 1].x * w, y: pathPoints[i + 1].y * h };
+      if (segmentIntersectsPixelRect(p1Px, p2Px, bounds)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   function getObjectsNearPath(pathPoints, tolerance, appendIds = []) {
     const ids = new Set(appendIds);
     if (!pathPoints || pathPoints.length === 0) return [...ids];
 
     const w = Math.max(1, drawCanvas.clientWidth);
     const h = Math.max(1, drawCanvas.clientHeight);
-    const normTol = 4 / w;
+    // Note 5 slash mode: tighter tolerance for crossing strokes (4px in normalized coords)
+    const slashTol = 4 / w;
 
     let pathMinX = Infinity,
       pathMinY = Infinity,
@@ -7310,15 +7602,23 @@ window.TelegramCoordSync = TelegramCoordSync;
     const pathW = (pathMaxX - pathMinX) * w;
     const pathH = (pathMaxY - pathMinY) * h;
     const pathPixelRect = {
-      x: pathMinX * w - 4,
-      y: pathMinY * h - 4,
-      width: pathW + 8,
-      height: pathH + 8,
+      x: pathMinX * w - 6,
+      y: pathMinY * h - 6,
+      width: pathW + 12,
+      height: pathH + 12,
     };
 
-    // Downsample path points to at most 40 points so hit-testing is always instantaneous
-    const step = Math.max(1, Math.floor(pathPoints.length / 40));
+    const addWithGroup = (stroke) => {
+      if (stroke.groupId) {
+        pageStrokes()
+          .filter((item) => item.groupId === stroke.groupId)
+          .forEach((item) => ids.add(item.id));
+      } else {
+        ids.add(stroke.id);
+      }
+    };
 
+    const candidates = [];
     for (const stroke of pageStrokes()) {
       const bounds = getObjectBounds(stroke, w, h);
       if (!bounds) continue;
@@ -7326,29 +7626,40 @@ window.TelegramCoordSync = TelegramCoordSync;
       // Fast O(1) bounding-box rejection: skip strokes nowhere near the lasso box
       if (!rectsIntersect(bounds, pathPixelRect)) continue;
 
-      const objCx = (bounds.x + bounds.width / 2) / w;
-      const objCy = (bounds.y + bounds.height / 2) / h;
+      candidates.push({
+        stroke,
+        bounds,
+        cx: (bounds.x + bounds.width / 2) / w,
+        cy: (bounds.y + bounds.height / 2) / h,
+      });
+    }
 
-      const insidePolygon = pointInPolygon({ x: objCx, y: objCy }, pathPoints);
+    // MODE A: Closed Loop / Ghera Mode
+    // Check if user drew a loop (length >= 8 and endpoints close <= 48px)
+    // or if pointInPolygon contains 1 or more object centers
+    const first = pathPoints[0];
+    const last = pathPoints[pathPoints.length - 1];
+    const loopGapPx = Math.hypot((last.x - first.x) * w, (last.y - first.y) * h);
+    const isClosedLoop = pathPoints.length >= 8 && loopGapPx <= 48;
 
-      let touchedGeometry = false;
-      if (!insidePolygon) {
-        for (let i = 0; i < pathPoints.length; i += step) {
-          if (strokeHitTest(stroke, pathPoints[i], normTol)) {
-            touchedGeometry = true;
-            break;
-          }
-        }
-      }
+    const enclosed = candidates.filter(
+      (c) => c.stroke && pointInPolygon({ x: c.cx, y: c.cy }, pathPoints),
+    );
 
-      if (insidePolygon || touchedGeometry) {
-        if (stroke.groupId) {
-          pageStrokes()
-            .filter((item) => item.groupId === stroke.groupId)
-            .forEach((item) => ids.add(item.id));
-        } else {
-          ids.add(stroke.id);
-        }
+    if (isClosedLoop || enclosed.length > 0) {
+      // Mode A: Strictly select ONLY objects whose center point { x: objCx, y: objCy }
+      // is strictly inside pointInPolygon. Do not select neighboring outer strokes.
+      enclosed.forEach((c) => addWithGroup(c.stroke));
+      return [...ids];
+    }
+
+    // MODE B: Note 5 Quick Slash / Cross Line Mode
+    // User drew an open line/slash over strokes.
+    // Check tight intersection (4 / w tolerance) of selection path segments
+    // with the stroke's actual points/segments or shape's core edges.
+    for (const c of candidates) {
+      if (strokeIntersectsPathSegments(c.stroke, pathPoints, slashTol, w, h)) {
+        addWithGroup(c.stroke);
       }
     }
     return [...ids];
@@ -7362,20 +7673,36 @@ window.TelegramCoordSync = TelegramCoordSync;
     )
       return;
     ctx.save();
+
+    // Note 5 style: translucent fill when enough points to form a shape (>= 3)
+    if (selectionPath.points.length >= 3) {
+      ctx.beginPath();
+      ctx.moveTo(selectionPath.points[0].x * w, selectionPath.points[0].y * h);
+      for (let i = 1; i < selectionPath.points.length; i++) {
+        ctx.lineTo(selectionPath.points[i].x * w, selectionPath.points[i].y * h);
+      }
+      ctx.closePath();
+      ctx.fillStyle = "rgba(56, 189, 248, 0.08)";
+      ctx.fill();
+    }
+
+    // Note 5 glowing white/cyan dashed trail
     ctx.beginPath();
     ctx.moveTo(selectionPath.points[0].x * w, selectionPath.points[0].y * h);
     for (let i = 1; i < selectionPath.points.length; i++) {
       ctx.lineTo(selectionPath.points[i].x * w, selectionPath.points[i].y * h);
     }
-    ctx.strokeStyle = "#8b0000";
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2.2;
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
-    ctx.setLineDash([2, 5]);
-    ctx.shadowColor = "rgba(139, 0, 0, 0.7)";
+    ctx.setLineDash([6, 5]);
+    ctx.shadowColor = "rgba(56, 189, 248, 0.85)";
     ctx.shadowBlur = 8;
     ctx.stroke();
     ctx.setLineDash([]);
+    ctx.shadowColor = "transparent";
+    ctx.shadowBlur = 0;
     ctx.restore();
   }
 
@@ -7483,21 +7810,21 @@ window.TelegramCoordSync = TelegramCoordSync;
       ctx.restore();
     }
 
-    // 2. Subtle dashed bounding box
-    ctx.lineWidth = 1.5;
-    ctx.strokeStyle = "#38bdf8";
-    ctx.setLineDash([5, 4]);
+    // 2. Note 5 style crisp white/cyan dashed bounding box
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.88)";
+    ctx.setLineDash([6, 4]);
     ctx.strokeRect(x, y, width, height);
     ctx.setLineDash([]);
 
-    // 2b. Subtle cyan dashed highlight around each individual selected item in a multi-selection
+    // 2b. Note 5 style: cyan dashed outline around each individual selected item in multi-selection
     if (objects.length > 1) {
       ctx.save();
-      ctx.strokeStyle = "rgba(56, 189, 248, 0.75)";
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.65)";
       ctx.lineWidth = 1.2;
-      ctx.setLineDash([3, 3]);
+      ctx.setLineDash([4, 3]);
       for (const obj of objects) {
-        const ob = getObjectBounds(obj, w, h);
+        const ob = getDrawnObjectBounds(obj, w, h);
         if (!ob) continue;
         const opad = 4;
         ctx.strokeRect(
@@ -7510,42 +7837,8 @@ window.TelegramCoordSync = TelegramCoordSync;
       ctx.restore();
     }
 
-    // 3. White L-Brackets & Circular Handles at 4 corners (nw, ne, se, sw)
-    const arm = Math.min(14, Math.max(8, Math.min(width, height) * 0.22));
-    ctx.strokeStyle = "#ffffff";
-    ctx.lineWidth = 3.2;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-
-    // Top-Left (nw)
-    ctx.beginPath();
-    ctx.moveTo(x, y + arm);
-    ctx.lineTo(x, y);
-    ctx.lineTo(x + arm, y);
-    ctx.stroke();
-
-    // Top-Right (ne)
-    ctx.beginPath();
-    ctx.moveTo(x + width - arm, y);
-    ctx.lineTo(x + width, y);
-    ctx.lineTo(x + width, y + arm);
-    ctx.stroke();
-
-    // Bottom-Right (se)
-    ctx.beginPath();
-    ctx.moveTo(x + width, y + height - arm);
-    ctx.lineTo(x + width, y + height);
-    ctx.lineTo(x + width - arm, y + height);
-    ctx.stroke();
-
-    // Bottom-Left (sw)
-    ctx.beginPath();
-    ctx.moveTo(x + arm, y + height);
-    ctx.lineTo(x, y + height);
-    ctx.lineTo(x, y + height - arm);
-    ctx.stroke();
-
-    // 3b. Prominent, touch-friendly circular corner knobs (nw, ne, se, sw)
+    // 3. Note 5 style: 8 clean white circular handles at all 4 corners and 4 mid-sides
+    // Corner handles (nw, ne, se, sw) — radius 6
     ["nw", "ne", "se", "sw"].forEach((c) => {
       const pt = handles[c];
       if (!pt) return;
@@ -7553,57 +7846,60 @@ window.TelegramCoordSync = TelegramCoordSync;
       ctx.fillStyle = "#ffffff";
       ctx.strokeStyle = "#0284c7";
       ctx.lineWidth = 2;
-      ctx.arc(pt.x, pt.y, 6.5, 0, Math.PI * 2);
+      ctx.arc(pt.x, pt.y, 6, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     });
 
-    // 4. White Circular Mid-Side Dots (n, e, s, w)
+    // 4. Mid-side handles (n, e, s, w) — radius 6, same white fill + dark blue border
     ["n", "e", "s", "w"].forEach((side) => {
       const pt = handles[side];
       if (!pt) return;
       ctx.beginPath();
       ctx.fillStyle = "#ffffff";
-      ctx.strokeStyle = "#0f172a";
-      ctx.lineWidth = 1.5;
-      ctx.arc(pt.x, pt.y, 5, 0, Math.PI * 2);
+      ctx.strokeStyle = "#0284c7";
+      ctx.lineWidth = 2;
+      ctx.arc(pt.x, pt.y, 6, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     });
 
-    // 5. Top-Right Circular Rotate Badge Handle
+    // 5. Note 5 style: Top-Center Green/Teal Circular Rotate Knob with vertical stem
     if (handles.rotate) {
       const rx = handles.rotate.x;
       const ry = handles.rotate.y;
+      // n handle top-center position
+      const nPt = handles.n;
 
-      // Stem line connecting bounding box corner to rotate handle
+      // Vertical stem line from n handle up to rotate knob
       ctx.beginPath();
-      ctx.strokeStyle = "rgba(56, 189, 248, 0.6)";
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.55)";
       ctx.lineWidth = 1.5;
       ctx.setLineDash([2, 2]);
-      ctx.moveTo(x + width, y);
+      ctx.moveTo(nPt ? nPt.x : rx, nPt ? nPt.y : y);
       ctx.lineTo(rx, ry);
       ctx.stroke();
       ctx.setLineDash([]);
 
+      // Note 5 green/teal rotate knob
       ctx.beginPath();
-      ctx.fillStyle = "#ffffff";
-      ctx.strokeStyle = "#0284c7";
+      ctx.fillStyle = "#10b981";
+      ctx.strokeStyle = "#ffffff";
       ctx.lineWidth = 2;
       ctx.arc(rx, ry, 11, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      // Draw circular rotation arc + arrow inside the handle
+      // White rotate arrow icon inside the knob
       ctx.beginPath();
-      ctx.strokeStyle = "#0284c7";
-      ctx.lineWidth = 1.8;
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2;
       ctx.arc(rx, ry, 5.5, -Math.PI * 0.75, Math.PI * 0.65);
       ctx.stroke();
 
-      // Small arrowhead on the rotation icon
+      // White arrowhead on the rotation icon
       ctx.beginPath();
-      ctx.fillStyle = "#0284c7";
+      ctx.fillStyle = "#ffffff";
       ctx.moveTo(rx + 5.5, ry + 1.8);
       ctx.lineTo(rx + 2.0, ry + 5.5);
       ctx.lineTo(rx + 7.0, ry + 6.0);
@@ -8015,15 +8311,105 @@ window.TelegramCoordSync = TelegramCoordSync;
     ctx.restore();
   }
 
+  function cssLuminance(color) {
+    if (typeof color !== "string") return null;
+    const value = color.trim();
+    if (value === "transparent" || value === "none") return null;
+    let m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(value);
+    if (m) {
+      const hex = m[1];
+      const parts =
+        hex.length === 3
+          ? [hex[0] + hex[0], hex[1] + hex[1], hex[2] + hex[2]]
+          : [hex.slice(0, 2), hex.slice(2, 4), hex.slice(4, 6)];
+      return (
+        (0.2126 * parseInt(parts[0], 16) +
+          0.7152 * parseInt(parts[1], 16) +
+          0.0722 * parseInt(parts[2], 16)) /
+        255
+      );
+    }
+    m = /rgba?\(([^)]+)\)/i.exec(value);
+    if (m) {
+      const n = m[1].split(",").map((p) => parseFloat(p));
+      if (n.length >= 3 && n.every((v) => Number.isFinite(v))) {
+        if (n.length >= 4 && n[3] === 0) return null;
+        return (0.2126 * n[0] + 0.7152 * n[1] + 0.0722 * n[2]) / 255;
+      }
+    }
+    return null;
+  }
+
+  // Live ink layers are transparent, so the backdrop a text object sits on has to
+  // be read from the layer below it (the page canvas on the board, and the
+  // destination canvas itself while exporting or drawing a thumbnail, where the
+  // page is already painted).
+  function textBackdropLuminance(ctx, stroke) {
+    // Normalised footprint, mirroring the text branch of getObjectBounds.
+    const ratio = stroke.sizeRatio || 0.025;
+    const lines = String(stroke.text || "").split(/\n/);
+    const longest = lines.reduce((max, line) => Math.max(max, line.length), 1);
+    const bw = Math.max(ratio * 2.2, longest * ratio * 0.58);
+    const bh = Math.max(ratio * 1.35, lines.length * ratio * 1.28);
+
+    // The destination canvas carries the page while exporting or rendering a
+    // thumbnail; on the live board the ink layers are transparent, so fall
+    // through to the page canvas underneath them.
+    const sample = (src) => {
+      if (!src || !src.width || !src.height) return null;
+      const x = Math.max(0, Math.floor((stroke.x || 0) * src.width));
+      const y = Math.max(0, Math.floor((stroke.y || 0) * src.height));
+      const w = Math.ceil(bw * src.width);
+      const h = Math.ceil(bh * src.height);
+      if (w < 2 || h < 2 || x >= src.width || y >= src.height) return null;
+      try {
+        const data = src
+          .getContext("2d")
+          .getImageData(
+            x,
+            y,
+            Math.min(w, src.width - x),
+            Math.min(h, src.height - y),
+          ).data;
+        const stride = Math.max(
+          1,
+          Math.floor(Math.sqrt((data.length / 4) / 500)),
+        );
+        let sum = 0;
+        let count = 0;
+        for (let i = 3; i < data.length; i += 4 * stride) {
+          if (data[i] < 24) continue;
+          const o = i - 3;
+          sum +=
+            (0.2126 * data[o] + 0.7152 * data[o + 1] + 0.0722 * data[o + 2]) /
+            255;
+          count++;
+        }
+        return count >= 8 ? sum / count : null;
+      } catch {
+        return null;
+      }
+    };
+
+    return sample(ctx.canvas) || sample(pdfCanvas);
+  }
+
   function drawTextAnnotation(ctx, stroke, w, h) {
     if (!stroke.text) return;
     ctx.save();
     applyObjectTransform(ctx, stroke, w, h);
     const size = Math.max(10, (stroke.sizeRatio || 0.025) * w);
 
-    // Robust contrast text color check: prevent dark text on dark board from disappearing
     let textColor = stroke.textColor || stroke.color;
-    if (
+    const backdrop = textBackdropLuminance(ctx, stroke);
+    if (backdrop != null) {
+      // Only override when the chosen colour would actually disappear into the
+      // slide; a deliberate colour the user can still read is left alone.
+      const ink = cssLuminance(textColor);
+      if (ink == null || Math.abs(ink - backdrop) < 0.28) {
+        textColor = backdrop > 0.5 ? "#111827" : "#f8fafc";
+      }
+    } else if (
       !textColor ||
       textColor === "#111827" ||
       textColor === "#000000" ||
@@ -8369,9 +8755,14 @@ window.TelegramCoordSync = TelegramCoordSync;
 
   function getCanvasPoint(event) {
     const rect = drawCanvas.getBoundingClientRect();
+    // A pointer event that arrives before layout (canvas measured 0x0) divides
+    // 0 by 0 and put NaN into stroke.points, which then poisoned every later
+    // bounds and hit-test for that object.
+    const width = Math.max(1, rect.width);
+    const height = Math.max(1, rect.height);
 
-    let x = (event.clientX - rect.left) / rect.width;
-    let y = (event.clientY - rect.top) / rect.height;
+    let x = (event.clientX - rect.left) / width;
+    let y = (event.clientY - rect.top) / height;
 
     x = Math.max(0, Math.min(1, x));
     y = Math.max(0, Math.min(1, y));
@@ -8671,7 +9062,24 @@ window.TelegramCoordSync = TelegramCoordSync;
 
     // Cancel in-progress selection drags, but keep any live pen stroke:
     // activeInk entries continue writing through the pinch (Note 3 parity).
-    if (selectionTransform) selectionTransform = null;
+    if (selectionTransform) {
+      const gesture = selectionTransform;
+      selectionTransform = null;
+      activeAlignmentGuides = { v: null, h: null, angleText: "" };
+      if (gesture.hasMoved) {
+        // Objects were already moved in place. Nulling the transform without
+        // committing it left the object frozen at the intermediate position
+        // with no undo step, because the later pointerup takes the pinch
+        // early-return and never reaches finishSelectionTransform.
+        strokesBaseValid = false;
+        pushEditHistory(
+          gesture.before,
+          gesture.handle === "move"
+            ? "Object moved"
+            : "Object resized/rotated",
+        );
+      }
+    }
     if (selectionPath) selectionPath = null;
 
     if (activeEraserPointers.size) {
@@ -8760,6 +9168,17 @@ window.TelegramCoordSync = TelegramCoordSync;
     };
     const px = point.x * w;
     const py = point.y * h;
+    // Handles live on the rotated box, so resize vectors have to be measured in
+    // the object's own un-rotated axes or it grows sideways from the pointer.
+    const rotationDeg =
+      objects.length === 1 ? Number(objects[0].rotation) || 0 : 0;
+    const toLocalRad = (-rotationDeg * Math.PI) / 180;
+    const cosR = Math.cos(toLocalRad);
+    const sinR = Math.sin(toLocalRad);
+    const localVx =
+      (px - centerPx.x) * cosR - (py - centerPx.y) * sinR;
+    const localVy =
+      (px - centerPx.x) * sinR + (py - centerPx.y) * cosR;
 
     // Pre-cache other objects' centers ONCE at drag start so pointermove never recomputes bounds!
     const selectedSet = new Set(selectedObjectIds);
@@ -8781,9 +9200,10 @@ window.TelegramCoordSync = TelegramCoordSync;
         y: centerPx.y / h,
       },
       startVector: {
-        x: px - centerPx.x,
-        y: py - centerPx.y,
+        x: localVx,
+        y: localVy,
       },
+      rotationDeg,
       startAngle: Math.atan2(py - centerPx.y, px - centerPx.x),
       snapTargets,
       hasMoved: false,
@@ -8884,8 +9304,15 @@ window.TelegramCoordSync = TelegramCoordSync;
       const hName = selectionTransform.handle;
       const startX = Math.max(12, Math.abs(selectionTransform.startVector.x));
       const startY = Math.max(12, Math.abs(selectionTransform.startVector.y));
-      let sx = Math.max(0.1, Math.min(8, Math.abs(px - cx) / startX));
-      let sy = Math.max(0.1, Math.min(8, Math.abs(py - cy) / startY));
+      const dragRad = (-(selectionTransform.rotationDeg || 0) * Math.PI) / 180;
+      const dragCos = Math.cos(dragRad);
+      const dragSin = Math.sin(dragRad);
+      const dragVx = px - cx;
+      const dragVy = py - cy;
+      const localDragX = dragVx * dragCos - dragVy * dragSin;
+      const localDragY = dragVx * dragSin + dragVy * dragCos;
+      let sx = Math.max(0.1, Math.min(8, Math.abs(localDragX) / startX));
+      let sy = Math.max(0.1, Math.min(8, Math.abs(localDragY) / startY));
 
       if (hName === "e" || hName === "w") {
         sy = 1; // Horizontal stretch only
@@ -8925,23 +9352,46 @@ window.TelegramCoordSync = TelegramCoordSync;
       strokesBaseValid = false;
       pushEditHistory(before, actionLabel);
       refreshAfterObjectEdit();
-    } else if (handle === "move" && selectedObjectIds.length > 1) {
-      const hitObject = findTopObjectAt(startPt || getCanvasPoint(event));
-      if (hitObject && selectedObjectIds.includes(hitObject.id)) {
-        selectedObjectIds = selectedObjectIds.filter((id) => id !== hitObject.id);
-        _lastDeselectedTime = Date.now();
-        strokesBaseValid = false;
-        if (!selectedObjectIds.length) {
-          clearSelection(true);
-        } else {
+      if (selectedObjectIds.length) {
+        openObjectEditor();
+        positionObjectEditor();
+      }
+      return true;
+    }
+
+    // Single tap without dragging (!hadMoved)
+    if (handle === "move") {
+      const tapPt = startPt || getCanvasPoint(event);
+      const viewW = Math.max(1, drawCanvas.clientWidth);
+      const tappedObj = findTopObjectAt(tapPt, 14 / viewW);
+
+      if (selectedObjectIds.length > 1) {
+        if (tappedObj && selectedObjectIds.includes(tappedObj.id)) {
+          // Deselect tapped object from multi-selection
+          selectedObjectIds = selectedObjectIds.filter(
+            (id) => id !== tappedObj.id,
+          );
+          _lastDeselectedTime = Date.now();
+          strokesBaseValid = false;
           drawAnnotations();
           openObjectEditor();
           positionObjectEditor();
           setStatus(`${selectedObjectIds.length} selected`);
+          return true;
+        } else if (!tappedObj) {
+          // Tap on empty canvas inside selection box without dragging -> clear selection
+          clearSelection(true);
+          return true;
         }
-        return true;
+      } else if (selectedObjectIds.length === 1) {
+        if (!tappedObj) {
+          // Tap on empty canvas without dragging -> clear selection
+          clearSelection(true);
+          return true;
+        }
       }
     }
+
     if (selectedObjectIds.length) {
       openObjectEditor();
       positionObjectEditor();
@@ -8961,7 +9411,10 @@ window.TelegramCoordSync = TelegramCoordSync;
   }
 
   function openEditorForCanvasObject(point, append = false) {
-    const object = findTopObjectAt(point);
+    const object = findTopObjectAt(
+      point,
+      14 / Math.max(1, drawCanvas.clientWidth),
+    );
     if (!object) {
       clearSelection(true);
       return false;
@@ -8981,6 +9434,13 @@ window.TelegramCoordSync = TelegramCoordSync;
       return true;
     }
     selectObject(object, append);
+    if (append || selectedObjectIds.length > 1) {
+      // The separate "click" listener below fires right after this gesture.
+      // Without the guard it sees the selection it just grew — by Shift/Ctrl
+      // add, or by expanding a group — and immediately subtracts the tapped
+      // object again, so both looked like they did nothing.
+      _lastDeselectedTime = Date.now();
+    }
     openObjectEditor();
     return true;
   }
@@ -8990,7 +9450,11 @@ window.TelegramCoordSync = TelegramCoordSync;
     if (!append && selectionMoveTargetAt(point)) {
       closeEditorPopovers();
       setStatus("Move object");
-      return beginSelectionTransform(event, point, "move");
+      if (!beginSelectionTransform(event, point, "move")) return false;
+      // This multi-selection existed before the gesture, so a tap inside it may
+      // edit its membership.
+      selectionTransform.tapTogglesSelection = true;
+      return true;
     }
 
     if (append) return false;
@@ -9000,7 +9464,13 @@ window.TelegramCoordSync = TelegramCoordSync;
     selectObject(object, false);
     closeEditorPopovers();
     setStatus("Move object");
-    return beginSelectionTransform(event, point, "move");
+    if (!beginSelectionTransform(event, point, "move")) return false;
+    // A grouped object expands to the whole group here; the release of this same
+    // tap must not then subtract the object the user just tapped, and neither
+    // must the "click" listener that follows the gesture.
+    selectionTransform.tapTogglesSelection = false;
+    if (selectedObjectIds.length > 1) _lastDeselectedTime = Date.now();
+    return true;
   }
 
   function beginSelectionPath(event, point) {
@@ -9510,7 +9980,11 @@ window.TelegramCoordSync = TelegramCoordSync;
       if (finishSelectionPath(event)) return;
     } else {
       if (selectionTransform) {
+        // Dropping the transform alone left the objects where the abandoned
+        // drag put them, with nothing in the history to undo back to.
+        restoreObjectSnapshots(selectionTransform.before);
         selectionTransform = null;
+        strokesBaseValid = false;
       }
       if (selectionPath) {
         selectionPath = null;
@@ -9524,6 +9998,15 @@ window.TelegramCoordSync = TelegramCoordSync;
         skipInfiCloudSave: true,
         localOnly: true,
       });
+      // This early return skips the normal finish paths below, so release the
+      // pointer's own work first: a laser stroke interrupted by a pinch used
+      // to leave isDrawing true, which freezes the clock (see the isDrawing
+      // guard in updateTopDateTime) until the window blurs.
+      if (activeInk.has(event.pointerId)) {
+        finalizeInkEntry(event.pointerId, event);
+      } else if (currentTool === "laser" && !activeInk.size) {
+        isDrawing = false;
+      }
       drawAnnotations();
       return;
     }
@@ -9671,7 +10154,10 @@ window.TelegramCoordSync = TelegramCoordSync;
     if (Date.now() - _lastDeselectedTime < 300) return;
     // Object selection on click only in select mode
     if (currentTool === "select") {
-      const hitObject = findTopObjectAt(getCanvasPoint(event));
+      const hitObject = findTopObjectAt(
+        getCanvasPoint(event),
+        14 / Math.max(1, drawCanvas.clientWidth),
+      );
       if (hitObject) {
         if (selectedObjectIds.length > 1 && selectedObjectIds.includes(hitObject.id)) {
           selectedObjectIds = selectedObjectIds.filter((id) => id !== hitObject.id);
@@ -10035,7 +10521,9 @@ window.TelegramCoordSync = TelegramCoordSync;
         );
 
       if (hitPoint || hitSegment) {
-        if (current.length > 1) chunks.push(current);
+        // Keep every surviving piece: a simplified straight stroke is only two
+        // points, so demanding >1 here deleted the whole line on a single cut.
+        if (current.length) chunks.push(current);
         current = [];
         if (!hitPoint && hitSegment) current.push(p);
       } else {
@@ -10043,7 +10531,7 @@ window.TelegramCoordSync = TelegramCoordSync;
       }
     }
 
-    if (current.length > 1) chunks.push(current);
+    if (current.length) chunks.push(current);
 
     return chunks.map((points) => ({
       ...stroke,
@@ -10202,10 +10690,18 @@ window.TelegramCoordSync = TelegramCoordSync;
     const bounds = getObjectBounds(stroke, w, h);
     if (bounds && rectsIntersect(eraseRect, bounds)) return true;
 
-    return strokeHitTest(stroke, point, threshold);
+    return strokeHitTest(stroke, point, threshold, true);
   }
 
-  function strokeHitTest(stroke, point, threshold) {
+  // `point` is in canvas/world space unless the caller already mapped it into the
+  // stroke's un-rotated local space (the eraser does that before splitting).
+  function strokeHitTest(stroke, point, threshold, pointIsLocal = false) {
+    const viewW = Math.max(1, drawCanvas.clientWidth);
+    const viewH = Math.max(1, drawCanvas.clientHeight);
+    const localPoint = pointIsLocal
+      ? point
+      : localizeErasePoint(stroke, point, viewW, viewH);
+
     if (stroke.kind === "text") {
       const fontHeight = stroke.sizeRatio || 0.025;
       const lines = String(stroke.text || "").split(/\n/).length;
@@ -10214,10 +10710,10 @@ window.TelegramCoordSync = TelegramCoordSync;
         Math.max(0.08, String(stroke.text || "").length * fontHeight * 0.42),
       );
       return (
-        point.x >= stroke.x - threshold &&
-        point.x <= stroke.x + width + threshold &&
-        point.y >= stroke.y - threshold &&
-        point.y <= stroke.y + fontHeight * 1.35 * lines + threshold
+        localPoint.x >= stroke.x - threshold &&
+        localPoint.x <= stroke.x + width + threshold &&
+        localPoint.y >= stroke.y - threshold &&
+        localPoint.y <= stroke.y + fontHeight * 1.35 * lines + threshold
       );
     }
 
@@ -10228,9 +10724,9 @@ window.TelegramCoordSync = TelegramCoordSync;
       stroke.start &&
       stroke.end
     ) {
-      const w = Math.max(1, drawCanvas.clientWidth);
-      const h = Math.max(1, drawCanvas.clientHeight);
-      const localPt = localizeErasePoint(stroke, point, w, h);
+      const w = viewW;
+      const h = viewH;
+      const localPt = localPoint;
       const minX = Math.min(stroke.start.x, stroke.end.x);
       const maxX = Math.max(stroke.start.x, stroke.end.x);
       const minY = Math.min(stroke.start.y, stroke.end.y);
@@ -10300,10 +10796,10 @@ window.TelegramCoordSync = TelegramCoordSync;
     const pts = stroke.points;
     if (!pts || pts.length === 0) return false;
     if (pts.length === 1)
-      return Math.hypot(point.x - pts[0].x, point.y - pts[0].y) <= threshold;
+      return Math.hypot(localPoint.x - pts[0].x, localPoint.y - pts[0].y) <= threshold;
 
     for (let i = 1; i < pts.length; i++) {
-      const d = distanceToSegment(point, pts[i - 1], pts[i]);
+      const d = distanceToSegment(localPoint, pts[i - 1], pts[i]);
       if (d <= threshold) return true;
     }
 
@@ -10434,12 +10930,40 @@ window.TelegramCoordSync = TelegramCoordSync;
     target.labelSizeRatio = source.labelSizeRatio;
   }
 
-  function restoreObjectSnapshots(snapshots) {
+  function restoreObjectSnapshots(snapshots, fullRestore = false) {
     const strokes = pageStrokes();
     const strokeMap = new Map(strokes.map((s) => [s.id, s]));
     for (const item of snapshots) {
       const current = strokeMap.get(item.id);
-      if (current) {
+      // A null snapshot stroke means "this object did not exist yet" — that is
+      // how pinned text, images and media record their own insertion. Undo has
+      // to delete it; reaching the copy below threw
+      // "Cannot read properties of null" and left the history desynced.
+      if (!item.stroke) {
+        if (current && fullRestore) {
+          const index = strokes.findIndex((stroke) => stroke.id === item.id);
+          if (index !== -1) strokes.splice(index, 1);
+        }
+        continue;
+      }
+      if (!current) {
+        // Redo of that same insertion: put the object back.
+        if (fullRestore) {
+          const revived = cloneStrokeFast(item.stroke);
+          strokes.push(revived);
+          strokeMap.set(item.id, revived);
+        }
+        continue;
+      }
+      if (fullRestore) {
+        // Undo/redo has to revert every attribute the snapshot captured
+        // (colour, opacity, lock, text), not just the geometry a gesture
+        // moved. Re-clone so the history entry keeps its own point arrays.
+        for (const key of Object.keys(current)) {
+          if (!(key in item.stroke)) delete current[key];
+        }
+        Object.assign(current, cloneStrokeFast(item.stroke));
+      } else {
         fastCopyStrokeGeometry(current, item.stroke);
       }
     }
@@ -10500,10 +11024,23 @@ window.TelegramCoordSync = TelegramCoordSync;
     else renderObjectEditor();
   }
 
-  function applyToSelected(mutator, allowLocked = false, recordHistory = true) {
+  // Live-preview edits from the object editor (colour, width, opacity) mutate
+  // the objects in place on every "input" event, so by the time the matching
+  // "change" commits, a freshly taken "before" snapshot already equals
+  // "after" and nothing lands in the undo stack. This holds the snapshot from
+  // the first preview of a gesture so the commit can revert to it.
+  let editorFieldGesture = null;
+
+  function applyToSelected(
+    mutator,
+    allowLocked = false,
+    recordHistory = true,
+    beforeOverride = null,
+  ) {
     const objects = getSelectedObjects();
     if (!objects.length) return false;
-    const before = snapshotObjects(objects.map((object) => object.id));
+    const before =
+      beforeOverride || snapshotObjects(objects.map((object) => object.id));
     for (const object of objects) {
       if (object.locked && !allowLocked) continue;
       mutator(object);
@@ -10911,28 +11448,30 @@ window.TelegramCoordSync = TelegramCoordSync;
     const boxTop = canvasRect.top + bounds.y * scaleY;
     const boxWidth = bounds.width * scaleX;
     const boxHeight = bounds.height * scaleY;
-    const boxRight = boxLeft + boxWidth;
+    const boxBottom = boxTop + boxHeight;
+    const boundsCenterX = boxLeft + boxWidth / 2;
 
-    const editorW = objectEditorEl.offsetWidth || 44;
-    const editorH = objectEditorEl.offsetHeight || 280;
+    const toolbarWidth = objectEditorEl.offsetWidth || 260;
+    const toolbarHeight = objectEditorEl.offsetHeight || 46;
 
-    // Anchor beside the selected object with smooth positioning:
-    // Place 14px to the RIGHT of the selection bounding box (like PW Smart Board)
-    let left = boxRight + 14;
-    if (left + editorW > window.innerWidth - 10) {
-      // If right side doesn't fit, place 14px to the LEFT of the selection bounding box
-      if (boxLeft - editorW - 14 >= 10) {
-        left = boxLeft - editorW - 14;
-      } else {
-        left = Math.max(10, window.innerWidth - editorW - 12);
-      }
+    // Anchor at bottom-center of the selection bounding box:
+    // left = boundsCenterX - toolbarWidth / 2, top = boundsBottom + 14
+    let left = boundsCenterX - toolbarWidth / 2;
+    if (left + toolbarWidth > window.innerWidth - 12) {
+      left = window.innerWidth - toolbarWidth - 12;
     }
-    if (left < 8) left = 8;
+    if (left < 12) left = 12;
 
-    let top = boxTop + boxHeight / 2 - editorH / 2;
-    if (top < 12) top = 12;
-    if (top + editorH > window.innerHeight - 12) {
-      top = Math.max(12, window.innerHeight - editorH - 12);
+    // Default: 14px directly below the bottom of the bounding box
+    let top = boxBottom + 14;
+    // If not enough space below, flip above the bounding box: boundsTop - toolbarHeight - 14
+    if (top + toolbarHeight > window.innerHeight - 12) {
+      const topAbove = boxTop - toolbarHeight - 14;
+      if (topAbove >= 12) {
+        top = topAbove;
+      } else {
+        top = Math.max(12, window.innerHeight - toolbarHeight - 12);
+      }
     }
 
     objectEditorEl.style.setProperty("position", "fixed", "important");
@@ -10950,7 +11489,7 @@ window.TelegramCoordSync = TelegramCoordSync;
     objectEditorEl.style.setProperty("bottom", "auto", "important");
     objectEditorEl.style.setProperty("transform", "none", "important");
 
-    // Keep any open editor popovers anchored beside their clicked button
+    // Keep any open editor popovers anchored smartly relative to horizontal toolbar
     const openPopover = objectEditorEl.querySelector(".editor-popover.open");
     if (openPopover) {
       const openKey = openPopover.id.replace("popover-", "");
@@ -10983,29 +11522,36 @@ window.TelegramCoordSync = TelegramCoordSync;
     }
   }
 
-  // Anchor an object-editor popover beside the clicked icon of the vertical
-  // editor pill, with the pointer arrow aimed at that icon. Opens to the
-  // right of the pill by default and flips to the left near the viewport edge.
+  // Anchor an object-editor popover above or below the horizontal editor toolbar,
+  // centered on the clicked icon with the pointer arrow aimed at that icon.
   function positionEditorPopover(popover, button, editor) {
     if (!popover || !button || !editor) return;
-    const pw = popover.offsetWidth || 230;
-    const ph = popover.offsetHeight || 160;
+    const pw = popover.offsetWidth || 240;
+    const ph = popover.offsetHeight || 180;
     const bRect = button.getBoundingClientRect();
     const eRect = editor.getBoundingClientRect();
-    const gap = 14;
-    popover.classList.remove("flip-left");
-    let targetLeft = eRect.right + gap;
-    if (targetLeft + pw > window.innerWidth - 8) {
-      targetLeft = eRect.left - pw - gap;
-      popover.classList.add("flip-left");
-    }
-    targetLeft = Math.max(8, Math.min(targetLeft, window.innerWidth - pw - 8));
-    let targetTop = bRect.top + bRect.height / 2 - ph / 2;
-    targetTop = Math.max(8, Math.min(targetTop, window.innerHeight - ph - 8));
+    const gap = 10;
 
-    // Determine the popover's containing-block coordinate offset so that
-    // whether the browser treats the viewport or objectEditorEl (e.g. via transforms/filters)
-    // as the containing block, targetLeft and targetTop accurately align in viewport pixels.
+    // Horizontally center popover over the clicked button
+    let targetLeft = bRect.left + bRect.width / 2 - pw / 2;
+    targetLeft = Math.max(10, Math.min(targetLeft, window.innerWidth - pw - 10));
+
+    // By default, open ABOVE the horizontal bar
+    let targetTop = eRect.top - ph - gap;
+    let arrowAtBottom = true;
+
+    // If not enough room above, flip BELOW the bar
+    if (targetTop < 10) {
+      targetTop = eRect.bottom + gap;
+      arrowAtBottom = false;
+      if (targetTop + ph > window.innerHeight - 10) {
+        targetTop = Math.max(10, window.innerHeight - ph - 10);
+      }
+    }
+
+    popover.classList.toggle("flip-down", !arrowAtBottom);
+    popover.classList.toggle("flip-up", arrowAtBottom);
+
     popover.style.left = "0px";
     popover.style.top = "0px";
     const refRect = popover.getBoundingClientRect();
@@ -11014,11 +11560,12 @@ window.TelegramCoordSync = TelegramCoordSync;
 
     popover.style.left = Math.round(targetLeft - originX) + "px";
     popover.style.top = Math.round(targetTop - originY) + "px";
-    const arrowY = Math.max(
-      14,
-      Math.min(ph - 14, Math.round(bRect.top + bRect.height / 2 - targetTop)),
+
+    const arrowX = Math.max(
+      16,
+      Math.min(pw - 16, Math.round(bRect.left + bRect.width / 2 - targetLeft)),
     );
-    popover.style.setProperty("--arrow-y", arrowY + "px");
+    popover.style.setProperty("--arrow-x", arrowX + "px");
   }
 
   function renderObjectEditor() {
@@ -11044,21 +11591,24 @@ window.TelegramCoordSync = TelegramCoordSync;
     editor.innerHTML = `
         <div class="editor-drag-handle" title="Drag to move"><i data-lucide="grip-vertical"></i></div>
         ${objects.length > 1 ? '<div class="editor-multi-indicator">' + objects.length + " selected</div>" : ""}
-        <button type="button" class="editor-icon-btn" data-popover="color" title="Fill Color" aria-label="Fill Color">
-          <span class="editor-color-indicator editor-fill-indicator" style="background:${fillValue}"></span>
+        <button type="button" class="editor-icon-btn" data-popover="stroke" title="Stroke / Text Color" aria-label="Stroke / Text Color">
+          <span class="editor-color-indicator editor-stroke-indicator" style="background:${strokeValue}; border: 2px solid rgba(255, 255, 255, 0.85);"></span>
         </button>
-        <button type="button" class="editor-icon-btn" data-popover="stroke" title="Border Color" aria-label="Border Color">
-          <span class="editor-color-indicator editor-stroke-indicator" style="border-color:${strokeValue}"></span>
+        <button type="button" class="editor-icon-btn" data-popover="color" title="Fill Color" aria-label="Fill Color">
+          <span class="editor-color-indicator editor-fill-indicator" style="background:${fillValue ? fillValue : "transparent"}; ${!fillValue ? "border: 2px dashed rgba(255, 255, 255, 0.7);" : "border: 2px solid rgba(255, 255, 255, 0.85);"}"></span>
         </button>
         <button type="button" class="editor-icon-btn" data-popover="width" title="Stroke Width" aria-label="Stroke Width"><i data-lucide="baseline"></i></button>
         <div class="editor-divider"></div>
-        <button type="button" class="editor-icon-btn" data-editor-action="copy" title="Copy"><i data-lucide="copy"></i></button>
-        <button type="button" class="editor-icon-btn" data-editor-action="duplicate" title="Duplicate"><i data-lucide="copy-plus"></i></button>
-        <button type="button" class="editor-icon-btn" data-editor-action="rotate-left" title="Rotate −15"><i data-lucide="rotate-ccw"></i></button>
-        <button type="button" class="editor-icon-btn" data-editor-action="rotate-right" title="Rotate +15"><i data-lucide="rotate-cw"></i></button>
-        <button type="button" class="editor-icon-btn danger" data-editor-action="delete" title="Delete"><i data-lucide="trash-2"></i></button>
+        <button type="button" class="editor-icon-btn" data-editor-action="duplicate" title="Clone / Duplicate" aria-label="Clone / Duplicate"><i data-lucide="copy-plus"></i></button>
+        <button type="button" class="editor-icon-btn" data-popover="more" title="More Options (Flip, Order, Group, Lock)" aria-label="More Options"><i data-lucide="more-horizontal"></i></button>
         <div class="editor-divider"></div>
-        <button type="button" class="editor-icon-btn" data-popover="more" title="More Options"><i data-lucide="more-vertical"></i></button>
+        <button type="button" class="editor-icon-btn danger" data-editor-action="delete" title="Delete" aria-label="Delete"><i data-lucide="trash-2"></i></button>
+
+        <div class="editor-popover" id="popover-stroke">
+          <h4 class="editor-popover-title">Stroke / Text Color</h4>
+          <div class="editor-swatches">${renderColorSwatches("stroke")}</div>
+          <div class="editor-row">Custom <input type="color" data-editor-field="strokeColor" value="${strokeValue}"></div>
+        </div>
 
         <div class="editor-popover" id="popover-color">
           <h4 class="editor-popover-title">Fill Color</h4>
@@ -11067,12 +11617,6 @@ window.TelegramCoordSync = TelegramCoordSync;
             ${renderColorSwatches("fill")}
           </div>
           <div class="editor-row">Custom <input type="color" data-editor-field="fillColor" value="${fillValue}"></div>
-        </div>
-
-        <div class="editor-popover" id="popover-stroke">
-          <h4 class="editor-popover-title">Border Color</h4>
-          <div class="editor-swatches">${renderColorSwatches("stroke")}</div>
-          <div class="editor-row">Custom <input type="color" data-editor-field="strokeColor" value="${strokeValue}"></div>
         </div>
 
         <div class="editor-popover" id="popover-width">
@@ -11091,30 +11635,53 @@ window.TelegramCoordSync = TelegramCoordSync;
         </div>
 
         <div class="editor-popover" id="popover-more">
-          <h4 class="editor-popover-title">Opacity</h4>
-          <div class="editor-row"><input type="range" class="pb-slider" data-editor-field="opacity" min="10" max="100" value="${opacity}"></div>
-          <h4 class="editor-popover-title">Move</h4>
+          <h4 class="editor-popover-title">Flip & Order</h4>
           <div class="editor-grid two">
-            <button type="button" class="editor-btn" data-editor-action="move-up"><i data-lucide="arrow-up"></i>Up</button>
-            <button type="button" class="editor-btn" data-editor-action="move-down"><i data-lucide="arrow-down"></i>Down</button>
-            <button type="button" class="editor-btn" data-editor-action="move-left"><i data-lucide="arrow-left"></i>Left</button>
-            <button type="button" class="editor-btn" data-editor-action="move-right"><i data-lucide="arrow-right"></i>Right</button>
-          </div>
-          <h4 class="editor-popover-title">Layer</h4>
-          <div class="editor-grid two">
+            <button type="button" class="editor-btn" data-editor-action="flip-h"><i data-lucide="flip-horizontal"></i>Flip H</button>
+            <button type="button" class="editor-btn" data-editor-action="flip-v"><i data-lucide="flip-vertical"></i>Flip V</button>
             <button type="button" class="editor-btn" data-editor-action="front"><i data-lucide="bring-to-front"></i>Front</button>
             <button type="button" class="editor-btn" data-editor-action="back"><i data-lucide="send-to-back"></i>Back</button>
             <button type="button" class="editor-btn" data-editor-action="forward"><i data-lucide="arrow-up-from-line"></i>Up</button>
             <button type="button" class="editor-btn" data-editor-action="backward"><i data-lucide="arrow-down-to-line"></i>Down</button>
           </div>
-          <h4 class="editor-popover-title">Actions</h4>
+
+          <h4 class="editor-popover-title">Group & Lock</h4>
           <div class="editor-grid two">
-            <button type="button" class="editor-btn" data-editor-action="lock"><i data-lucide="${lockedCount ? "unlock" : "lock"}"></i>${lockedCount ? "Unlock" : "Lock"}</button>
             <button type="button" class="editor-btn" data-editor-action="${allGrouped ? "ungroup" : "group"}"><i data-lucide="${allGrouped ? "ungroup" : "group"}"></i>${allGrouped ? "Ungroup" : "Group"}</button>
-            <button type="button" class="editor-btn" data-editor-action="flip-h"><i data-lucide="flip-horizontal"></i>Flip H</button>
-            <button type="button" class="editor-btn" data-editor-action="flip-v"><i data-lucide="flip-vertical"></i>Flip V</button>
-            ${hasFreehandSelection ? '<button type="button" class="editor-btn" data-editor-action="ink-to-text" style="grid-column:1 / -1"><i data-lucide="type"></i>Ink → Text</button>' : ""}
+            <button type="button" class="editor-btn" data-editor-action="lock"><i data-lucide="${lockedCount ? "unlock" : "lock"}"></i>${lockedCount ? "Unlock" : "Lock"}</button>
+            <button type="button" class="editor-btn" data-editor-action="copy"><i data-lucide="copy"></i>Copy</button>
+            <button type="button" class="editor-btn" data-editor-action="paste"><i data-lucide="clipboard-paste"></i>Paste</button>
           </div>
+
+          <h4 class="editor-popover-title">Rotate & Move</h4>
+          <div class="editor-grid two">
+            <button type="button" class="editor-btn" data-editor-action="rotate-left"><i data-lucide="rotate-ccw"></i>−15°</button>
+            <button type="button" class="editor-btn" data-editor-action="rotate-right"><i data-lucide="rotate-cw"></i>+15°</button>
+            <button type="button" class="editor-btn" data-editor-action="move-up"><i data-lucide="arrow-up"></i>Up</button>
+            <button type="button" class="editor-btn" data-editor-action="move-down"><i data-lucide="arrow-down"></i>Down</button>
+            <button type="button" class="editor-btn" data-editor-action="move-left"><i data-lucide="arrow-left"></i>Left</button>
+            <button type="button" class="editor-btn" data-editor-action="move-right"><i data-lucide="arrow-right"></i>Right</button>
+          </div>
+
+          <h4 class="editor-popover-title">Opacity</h4>
+          <div class="editor-row"><input type="range" class="pb-slider" data-editor-field="opacity" min="10" max="100" value="${opacity}"></div>
+
+          ${objects.length > 1 ? `
+          <h4 class="editor-popover-title">Align</h4>
+          <div class="editor-grid three">
+            <button type="button" class="editor-btn" data-editor-action="align-left"><i data-lucide="align-start-vertical"></i>Left</button>
+            <button type="button" class="editor-btn" data-editor-action="align-center"><i data-lucide="align-center-horizontal"></i>Mid</button>
+            <button type="button" class="editor-btn" data-editor-action="align-right"><i data-lucide="align-end-vertical"></i>Right</button>
+            <button type="button" class="editor-btn" data-editor-action="align-top"><i data-lucide="align-start-horizontal"></i>Top</button>
+            <button type="button" class="editor-btn" data-editor-action="align-middle"><i data-lucide="align-center-vertical"></i>Mid</button>
+            <button type="button" class="editor-btn" data-editor-action="align-bottom"><i data-lucide="align-end-horizontal"></i>Base</button>
+          </div>
+          <div class="editor-grid two">
+            <button type="button" class="editor-btn" data-editor-action="distribute-h"><i data-lucide="align-horizontal-distribute-center"></i>Spread X</button>
+            <button type="button" class="editor-btn" data-editor-action="distribute-v"><i data-lucide="align-vertical-distribute-center"></i>Spread Y</button>
+          </div>` : ""}
+
+          ${hasFreehandSelection ? '<div class="editor-grid one" style="margin-top:4px"><button type="button" class="editor-btn" data-editor-action="ink-to-text"><i data-lucide="type"></i>Ink → Text</button></div>' : ""}
         </div>
       `;
 
@@ -11146,6 +11713,8 @@ window.TelegramCoordSync = TelegramCoordSync;
       "stroke-thick",
       "scale-up",
       "scale-down",
+      "rotate-left",
+      "rotate-right",
     ];
 
     editor.querySelectorAll("[data-editor-action]").forEach((button) => {
@@ -11224,6 +11793,23 @@ window.TelegramCoordSync = TelegramCoordSync;
     });
   }
 
+  function applyEditorFieldChange(mutator, allowLocked, recordHistory) {
+    const ids = getSelectedObjects().map((object) => object.id);
+    const sameGesture =
+      editorFieldGesture &&
+      editorFieldGesture.ids.length === ids.length &&
+      editorFieldGesture.ids.every((id, index) => id === ids[index]);
+    if (!recordHistory) {
+      if (!sameGesture) {
+        editorFieldGesture = { ids, snapshot: snapshotObjects(ids) };
+      }
+      return applyToSelected(mutator, allowLocked, false);
+    }
+    const before = sameGesture ? editorFieldGesture.snapshot : null;
+    editorFieldGesture = null;
+    return applyToSelected(mutator, allowLocked, true, before);
+  }
+
   function handleObjectEditorField(field, input, recordHistory = true) {
     const value =
       input.type === "number" || input.type === "range"
@@ -11231,7 +11817,7 @@ window.TelegramCoordSync = TelegramCoordSync;
         : input.value;
 
     if (field === "fillColor") {
-      applyToSelected(
+      applyEditorFieldChange(
         (object) => {
           object.fillColor = value;
         },
@@ -11242,7 +11828,7 @@ window.TelegramCoordSync = TelegramCoordSync;
     }
 
     if (field === "strokeColor") {
-      applyToSelected(
+      applyEditorFieldChange(
         (object) => {
           object.strokeColor = value;
           object.color = value;
@@ -11255,7 +11841,7 @@ window.TelegramCoordSync = TelegramCoordSync;
     }
 
     if (field === "strokeWidth") {
-      applyToSelected(
+      applyEditorFieldChange(
         (object) => setObjectStrokeWidthPx(object, value),
         false,
         recordHistory,
@@ -11264,7 +11850,7 @@ window.TelegramCoordSync = TelegramCoordSync;
     }
 
     if (field === "opacity") {
-      applyToSelected(
+      applyEditorFieldChange(
         (object) => {
           object.opacity = Math.max(0.1, Math.min(1, value / 100));
         },
@@ -11535,7 +12121,7 @@ window.TelegramCoordSync = TelegramCoordSync;
     }
 
     if (h.type === "edit") {
-      restoreObjectSnapshots(h.before);
+      restoreObjectSnapshots(h.before, true);
     }
 
     if (h.type === "order") {
@@ -11581,7 +12167,7 @@ window.TelegramCoordSync = TelegramCoordSync;
     }
 
     if (h.type === "edit") {
-      restoreObjectSnapshots(h.after);
+      restoreObjectSnapshots(h.after, true);
     }
 
     if (h.type === "order") {
@@ -12241,21 +12827,6 @@ window.TelegramCoordSync = TelegramCoordSync;
     setStatus("Slide moved");
   }
 
-  async function exportCurrentPagePNG() {
-    if (!currentItem()) return;
-
-    const out = document.createElement("canvas");
-    out.width = pdfCanvas.width;
-    out.height = pdfCanvas.height;
-
-    const ctx = out.getContext("2d");
-    ctx.drawImage(pdfCanvas, 0, 0);
-    ctx.drawImage(drawCanvas, 0, 0);
-
-    const url = out.toDataURL("image/png");
-    downloadData(url, "INFI-BOARD_Page_" + (currentIndex + 1) + ".png");
-  }
-
   async function legacyExportAnnotatedPDF() {
     if (!pageItems.length) return;
 
@@ -12409,15 +12980,6 @@ window.TelegramCoordSync = TelegramCoordSync;
 
   function drawStrokesForExport(ctx, strokes, w, h) {
     for (const stroke of strokes) drawStroke(ctx, stroke, w, h);
-  }
-
-  function downloadData(dataUrl, filename) {
-    const a = document.createElement("a");
-    a.href = dataUrl;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
   }
 
   // Thumbnail cache: keyed by page/version/render mode. Cards stay stable;
@@ -12739,7 +13301,11 @@ window.TelegramCoordSync = TelegramCoordSync;
       const observer = ensureThumbObserver();
       const liveIds = new Set();
 
-      // Reset state for a new render
+      // Reset state for a new render. Disconnect first: an
+      // IntersectionObserver keeps its targets alive, so dropping the cards
+      // below without unobserving leaked a whole detached card set (with
+      // their canvases) on every rebuild.
+      if (observer) observer.disconnect();
       _thumbCardById.clear();
       _thumbVersions.clear();
       _thumbRendering.clear();
@@ -12966,7 +13532,7 @@ window.TelegramCoordSync = TelegramCoordSync;
         for (const entry of entries) {
           const card = entry.target;
           if (entry.isIntersecting) {
-            renderSingleThumbnailCard(card);
+            renderThumbnailCard(card);
           }
           // Intentionally NOT releasing canvas memory when out of view —
           // keep rendered thumbnails cached once drawn to avoid unnecessary re-renders.
@@ -13054,7 +13620,12 @@ window.TelegramCoordSync = TelegramCoordSync;
           canvas.height,
         );
       } catch (error) {
+        console.warn("Thumbnail render failed for page", item.pdfPage, error);
         drawThumbFallback(ctx, canvas, "PDF");
+        // Not a real render: returning true here cached the "PDF"
+        // placeholder under the page's own key, so the page kept the
+        // placeholder (and lost its ink) for the rest of the session.
+        return false;
       }
     } else {
       canvas.width = maxW;
@@ -14277,262 +14848,6 @@ window.TelegramCoordSync = TelegramCoordSync;
     return null;
   }
 
-  // --- AI Quiz Generator Engine ---
-  let aiQuizCurrentData = null;
-  // Disabled per user request
-  let aiQuizSelectedPdfFile = null;
-
-  function openAiQuizModal() {
-    // Disabled per user request
-    return;
-    if (typeof playSound === "function") {
-      try {
-        playSound("pop");
-      } catch (e) {}
-    }
-    const modal = document.getElementById("aiQuizModal");
-    if (modal) modal.classList.add("open");
-  }
-  function closeAiQuizModal() {
-    const modal = document.getElementById("aiQuizModal");
-    if (modal) modal.classList.remove("open");
-  }
-  window.openAiQuizModal = openAiQuizModal;
-
-  async function extractPdfText(file) {
-    if (!window.pdfjsLib) throw new Error("PDF parser library not loaded");
-    const url = URL.createObjectURL(file);
-    const pdf = await pdfjsLib.getDocument(url).promise;
-    let text = "";
-    const maxPages = Math.min(pdf.numPages, 10);
-    for (let i = 1; i <= maxPages; i++) {
-      const page = await pdf.getPage(i);
-      const content = await page.getTextContent();
-      text += content.items.map((item) => item.str).join(" ") + "\n";
-    }
-    URL.revokeObjectURL(url);
-    return text.slice(0, 4000);
-  }
-
-  async function generateAiQuiz() {
-    // Disabled per user request
-    if (true) return;
-    const status = document.getElementById("aiQuizStatus");
-    const results = document.getElementById("aiQuizResults");
-    const genBtn = document.getElementById("aiQuizGenerateBtn");
-
-    const activeTab =
-      document.querySelector(".ai-quiz-tab.active")?.dataset.tab || "topic";
-    const topicInput = document
-      .getElementById("aiQuizTopicInput")
-      ?.value.trim();
-    const numQ = document.getElementById("aiQuizNumQuestions")?.value || "5";
-    const diff = document.getElementById("aiQuizDifficulty")?.value || "medium";
-
-    let promptContent = "";
-    if (activeTab === "pdf") {
-      if (!aiQuizSelectedPdfFile) {
-        alert("Please select a PDF file first!");
-        return;
-      }
-      status.style.display = "block";
-      status.textContent = "📄 Reading PDF document content...";
-      try {
-        promptContent =
-          "PDF Content:\n" + (await extractPdfText(aiQuizSelectedPdfFile));
-      } catch (e) {
-        status.textContent = "❌ Failed to read PDF: " + e.message;
-        return;
-      }
-    } else {
-      if (!topicInput) {
-        alert("Please enter a topic or subject name!");
-        return;
-      }
-      promptContent = "Topic: " + topicInput;
-    }
-
-    status.style.display = "block";
-    status.textContent = "🤖 AI is generating your interactive quiz...";
-    genBtn.disabled = true;
-    genBtn.style.opacity = "0.6";
-    results.style.display = "none";
-
-    try {
-      const keyPool = [
-        window.ENV && window.ENV.OPENROUTER_API_KEY,
-        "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",
-        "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",
-        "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",
-      ].filter(Boolean);
-
-      let resp = null;
-      let lastError = null;
-
-      for (const apiKey of keyPool) {
-        try {
-          const systemPrompt = `You are a professional teacher. Generate exactly ${numQ} multiple-choice quiz questions (${diff} difficulty) based on the provided input. 
-Return ONLY a raw JSON array of objects with no markdown wrappers or formatting.
-Required JSON format:
-[
-  {
-    "question": "Question text",
-    "options": ["A) Option 1", "B) Option 2", "C) Option 3", "D) Option 4"],
-    "correctIndex": 0,
-    "explanation": "Brief explanation"
-  }
-]`;
-
-          resp = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${apiKey}`,
-            },
-            body: JSON.stringify({
-              model: "google/gemma-4-26b-a4b-it:free",
-              messages: [
-                { role: "system", content: systemPrompt },
-                { role: "user", content: promptContent },
-              ],
-            }),
-          });
-
-          if (resp.ok) {
-            break;
-          } else {
-            const errData = await resp.json().catch(() => ({}));
-            lastError = new Error(
-              errData.error?.message ||
-                `Request failed with status ${resp.status}`,
-            );
-          }
-        } catch (e) {
-          lastError = e;
-        }
-      }
-
-      if (!resp || !resp.ok) {
-        throw lastError || new Error("All API keys failed or returned errors.");
-      }
-
-      const data = await resp.json();
-      const rawText = data.choices[0].message.content.trim();
-      const cleanText = rawText
-        .replace(/```json/g, "")
-        .replace(/```/g, "")
-        .trim();
-      aiQuizCurrentData = JSON.parse(cleanText);
-
-      renderAiQuizResults(aiQuizCurrentData);
-      status.style.display = "none";
-      results.style.display = "flex";
-    } catch (err) {
-      status.style.display = "block";
-      status.textContent = "❌ Error generating quiz: " + err.message;
-    } finally {
-      genBtn.disabled = false;
-      genBtn.style.opacity = "1";
-    }
-  }
-
-  function renderAiQuizResults(questions) {
-    const list = document.getElementById("aiQuizCardsList");
-    if (!list) return;
-    list.innerHTML = questions
-      .map(
-        (q, idx) => `
-        <div style="background:#181824; border:1px solid rgba(168,85,247,0.25); border-radius:10px; padding:10px; font-size:12px;">
-          <strong style="color:#f3e8ff;">Q${idx + 1}: ${escapeHtml(q.question)}</strong>
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:4px; margin-top:6px;">
-            ${q.options
-              .map(
-                (opt, oIdx) => `
-              <span style="padding:4px 8px; border-radius:6px; background:${oIdx === q.correctIndex ? "rgba(34,197,94,0.2)" : "rgba(255,255,255,0.05)"}; color:${oIdx === q.correctIndex ? "#4ade80" : "#cbd5e1"}; font-weight:${oIdx === q.correctIndex ? "700" : "400"}; border:1px solid ${oIdx === q.correctIndex ? "rgba(34,197,94,0.4)" : "transparent"};">
-                ${escapeHtml(opt)}
-              </span>
-            `,
-              )
-              .join("")}
-          </div>
-        </div>
-      `,
-      )
-      .join("");
-  }
-
-  function initAiQuizEvents() {
-    const closeBtn = document.getElementById("aiQuizCloseBtn");
-    if (closeBtn) closeBtn.onclick = closeAiQuizModal;
-
-    document.querySelectorAll(".ai-quiz-tab").forEach((tab) => {
-      tab.onclick = () => {
-        document
-          .querySelectorAll(".ai-quiz-tab")
-          .forEach((t) => t.classList.remove("active"));
-        tab.classList.add("active");
-        const target = tab.dataset.tab;
-        if (target === "pdf") {
-          document.getElementById("aiQuizTopicSec")?.classList.remove("active");
-          document.getElementById("aiQuizPdfSec")?.classList.add("active");
-        } else {
-          document.getElementById("aiQuizPdfSec")?.classList.remove("active");
-          document.getElementById("aiQuizTopicSec")?.classList.add("active");
-        }
-      };
-    });
-
-    const fileInput = document.getElementById("aiQuizFileInput");
-    if (fileInput) {
-      fileInput.onchange = (e) => {
-        const file = e.target.files?.[0];
-        if (file) {
-          aiQuizSelectedPdfFile = file;
-          const nameEl = document.getElementById("aiQuizFileName");
-          if (nameEl) nameEl.textContent = "📄 " + file.name;
-        }
-      };
-    }
-
-    const genBtn = document.getElementById("aiQuizGenerateBtn");
-    if (genBtn) genBtn.onclick = generateAiQuiz;
-
-    const launchLiveBtn = document.getElementById("aiQuizLaunchLiveBtn");
-    if (launchLiveBtn) {
-      launchLiveBtn.onclick = () => {
-        if (!aiQuizCurrentData || !aiQuizCurrentData.length) return;
-        closeAiQuizModal();
-        // Open Poll Widget
-        const pollPanel = document.getElementById("pollPanel");
-        if (pollPanel) {
-          pollPanel.classList.add("open");
-          const pollHead = pollPanel.querySelector(".poll-head strong");
-          if (pollHead)
-            pollHead.textContent =
-              "🎯 " + (aiQuizCurrentData[0].question || "Live Quiz");
-        }
-      };
-    }
-
-    const pinBoardBtn = document.getElementById("aiQuizPinBoardBtn");
-    if (pinBoardBtn) {
-      pinBoardBtn.onclick = () => {
-        if (!aiQuizCurrentData || !aiQuizCurrentData.length) return;
-        closeAiQuizModal();
-        // Pin Quiz Text to Board Canvas
-        let quizText = "🎯 AI GENERATED QUIZ\n\n";
-        aiQuizCurrentData.forEach((q, idx) => {
-          quizText += `Q${idx + 1}: ${q.question}\n`;
-          q.options.forEach((opt) => (quizText += `   ${opt}\n`));
-          quizText += "\n";
-        });
-        if (typeof addTextObject === "function") {
-          addTextObject(quizText, 100, 100);
-        }
-      };
-    }
-  }
-
   // ============================================
   // DRAW OVER IMAGE MODE
   // When active: clicking on an image stroke doesn't select it,
@@ -14919,6 +15234,7 @@ Required JSON format:
     setTool("select");
     selectObject(textStroke, false);
     openObjectEditor();
+    strokesBaseValid = false;
     drawAnnotations();
     autoSaveLight("Text pinned");
     renderThumbnailsSoon();
@@ -15621,10 +15937,6 @@ Required JSON format:
       graph: openGraphPlotter,
       browser: openWebBrowser,
       text: openTextTool,
-      poll: () => {
-        document.getElementById("pollPanel")?.classList.add("open");
-        document.getElementById("pollBackdrop")?.classList.add("open");
-      },
     };
     tools[tool]?.();
   }
@@ -16691,6 +17003,7 @@ Required JSON format:
     setTool("select");
     selectObject(mediaStroke, false);
     openObjectEditor();
+    strokesBaseValid = false;
     drawAnnotations();
     syncMediaOverlays();
     autoSaveLight("Media added");
@@ -16743,6 +17056,7 @@ Required JSON format:
       selectObject(imageStroke, false);
       openObjectEditor();
 
+      strokesBaseValid = false;
       drawAnnotations();
       autoSaveLight("Image added");
       renderThumbnailsSoon();
@@ -16827,8 +17141,6 @@ Required JSON format:
   }
   if (document.getElementById("exportBtn"))
     document.getElementById("exportBtn").onclick = exportAnnotatedPDF;
-  if (document.getElementById("pngBtn"))
-    document.getElementById("pngBtn").onclick = exportCurrentPagePNG;
   if (document.getElementById("testINFI-CLOUDBtn"))
     document.getElementById("testINFI-CLOUDBtn").onclick = testInfiCloudSave;
   document
@@ -17055,7 +17367,7 @@ Required JSON format:
     if (objectEditorEl?.contains(target)) return;
     if (
       target.closest?.(
-        ".bottom-docks, .topbar, .tool-popover, .object-editor, .floating-widget, .history-panel, .app-dialog-backdrop, .preview-banner, .export-progress-overlay, #pollPanel, #pollPinnedCard, #pollBackdrop",
+        ".bottom-docks, .topbar, .tool-popover, .object-editor, .floating-widget, .history-panel, .app-dialog-backdrop, .preview-banner, .export-progress-overlay",
       )
     )
       return;
@@ -17118,8 +17430,26 @@ Required JSON format:
         target.isContentEditable);
     if (isTypingField) return;
 
-    if (event.ctrlKey && event.key.toLowerCase() === "z") undo();
-    if (event.ctrlKey && event.key.toLowerCase() === "y") redo();
+    if (event.ctrlKey || event.metaKey) {
+      const key = event.key.toLowerCase();
+      if (key === "z") undo();
+      if (key === "y") redo();
+      // The Copy button filled a clipboard nothing could empty; without these
+      // the copied bundle was unreachable.
+      if (key === "c" && getSelectedObjects().length) {
+        event.preventDefault();
+        copySelectedObjects();
+      }
+      if (key === "x" && getSelectedObjects().length) {
+        event.preventDefault();
+        copySelectedObjects();
+        deleteSelectedObjects();
+      }
+      if (key === "v" && copiedObjectBundle?.length) {
+        event.preventDefault();
+        pasteCopiedObjects();
+      }
+    }
 
     if (event.key === "ArrowLeft") changePage(-1);
     if (event.key === "ArrowRight") changePage(1);
@@ -17163,6 +17493,20 @@ Required JSON format:
 
   /* NEW UI: Modified boot with classroom onboarding gate */
   async function boot() {
+    // Ensure onboarding is hidden and app is unlocked immediately on boot
+    const onboardingEl = document.getElementById("classroomOnboarding");
+    if (onboardingEl) {
+      onboardingEl.classList.add("co-hidden", "hidden");
+      onboardingEl.style.display = "none";
+    }
+    const appShell = document.querySelector(".app");
+    if (appShell) {
+      appShell.classList.remove("hidden", "co-locked");
+      appShell.style.display = "";
+    }
+    document.getElementById("stage")?.classList.remove("hidden");
+    applyPermanentFullscreenLayout();
+
     getCachedBackgroundImage(DEFAULT_SLIDE_BG_SRC);
     if (document.getElementById("switchClassroomBtn"))
       document.getElementById("switchClassroomBtn").textContent =
@@ -17201,19 +17545,6 @@ Required JSON format:
         saveActiveClassroomToStorage(classroom.id);
       }
 
-      // The classroom onboarding gate is bypassed: the board boots straight
-      // into the workspace (restoring the last classroom when there is one,
-      // otherwise into an anonymous default classroom).
-      const onboardingEl = document.getElementById("classroomOnboarding");
-      if (onboardingEl) {
-        onboardingEl.classList.add("co-hidden", "hidden");
-        onboardingEl.style.display = "none";
-      }
-      const appShell = document.querySelector(".app");
-      if (appShell) appShell.classList.remove("hidden", "co-locked");
-      document.getElementById("stage")?.classList.remove("hidden");
-      applyPermanentFullscreenLayout();
-
       let bootClassroom = ClassroomOnboarding.getActiveClassroom
         ? ClassroomOnboarding.getActiveClassroom()
         : null;
@@ -17235,6 +17566,17 @@ Required JSON format:
       setStatus("Ready");
     } catch (err) {
       console.error("ClassroomOnboarding init failed:", err);
+      const ob = document.getElementById("classroomOnboarding");
+      if (ob) {
+        ob.classList.add("co-hidden", "hidden");
+        ob.style.display = "none";
+      }
+      const app = document.querySelector(".app");
+      if (app) {
+        app.classList.remove("hidden", "co-locked");
+        app.style.display = "";
+      }
+      document.getElementById("stage")?.classList.remove("hidden");
       setStatus("Initialization Error: " + err.message);
       setRestoreLastSessionVisible(!!getRestorableSessionId(""));
     }
@@ -18536,7 +18878,7 @@ Required JSON format:
       if (!PdfConstructor) {
         if (progressOverlay) progressOverlay.classList.add("hidden");
         await appAlert(
-          "PDF Export failed: jsPDF library could not be loaded.\n\nPlease check your internet connection and try again, or use the PNG export option.",
+          "PDF Export failed: the export library could not be loaded.\n\nIt is fetched from the internet, so check your connection and try again.",
         );
         setStatus("Export failed - library unavailable");
         return;
@@ -18750,6 +19092,7 @@ Required JSON format:
           "Quiz slide added",
         );
       }
+      strokesBaseValid = false;
       drawAnnotations();
       renderThumbnailsSoon();
       autoSaveLight("Quiz deck added");
@@ -18826,6 +19169,7 @@ Required JSON format:
         pushEditHistory([{ id: textStroke.id, stroke: null }], "AI text added");
       }
 
+      strokesBaseValid = false;
       drawAnnotations();
       renderThumbnailsSoon();
       autoSaveLight("AI text added");
@@ -19008,390 +19352,44 @@ Required JSON format:
       toggleFullscreen();
     }
   });
-  /* ============================================
-       QUICK POLL MODULE v2 — auto-start, no text inputs
-       ============================================ */
-  (() => {
-    "use strict";
-    const KEYS = ["A", "B", "C", "D"];
-    const poll = {
-      state: "ready",
-      votes: { A: 0, B: 0, C: 0, D: 0 },
-      timerTotal: 0,
-      timerRemaining: 0,
-      timerInterval: null,
-      resultsVisible: false,
-    };
-
-    const panel = document.getElementById("pollPanel");
-    const backdrop = document.getElementById("pollBackdrop");
-    // Quick Poll was removed from the board UI; without its markup the whole
-    // module stays inert instead of dereferencing null elements at startup.
-    if (!panel || !backdrop) return;
-    const pollBtn = document.getElementById("pollBtn");
-    const closeBtn = document.getElementById("pollPanelClose");
-    const endBtn = document.getElementById("pollEndBtn");
-    const resetBtn = document.getElementById("pollResetBtn");
-    const timerDisplay = document.getElementById("pollTimerDisplay");
-    const timerValue = document.getElementById("pollTimerValue");
-    const timerLabel = document.getElementById("pollTimerLabel");
-    const votingArea = document.getElementById("pollVotingArea");
-    const totalEl = document.getElementById("pollTotalVotes");
-    const toggleResultsBtn = document.getElementById("pollToggleResults");
-    const resultsArea = document.getElementById("pollResultsArea");
-    const statusBadge = document.getElementById("pollStatusBadge");
-    const pinCheck = document.getElementById("pollPinCheck");
-    const pinnedCard = document.getElementById("pollPinnedCard");
-    const pinnedHead = document.getElementById("pinnedPollHead");
-    const pinnedTimer = document.getElementById("pinnedPollTimer");
-    const pinnedVoting = document.getElementById("pinnedPollVoting");
-    const pinnedTotal = document.getElementById("pinnedPollTotal");
-    const pinnedResults = document.getElementById("pinnedPollResults");
-    const timerBtnsWrap = document.getElementById("pollTimerBtns");
-
-    // Prevent drawing
-    [panel, pinnedCard].forEach((el) => {
-      el.addEventListener("pointerdown", (e) => e.stopPropagation());
-      el.addEventListener("mousedown", (e) => e.stopPropagation());
-      el.addEventListener("keydown", (e) => e.stopPropagation());
-    });
-
-    // Open / Close
-    function openPoll() {
-      panel.classList.add("open");
-      backdrop.classList.add("open");
-    }
-    function closePoll() {
-      panel.classList.remove("open");
-      backdrop.classList.remove("open");
-    }
-    if (pollBtn) pollBtn.onclick = openPoll;
-    closeBtn.onclick = closePoll;
-    backdrop.onclick = (e) => {
-      if (e.target === backdrop) closePoll();
-    };
-    const pollUtilCard = document.querySelector('[data-utility="poll"]');
-    if (pollUtilCard) pollUtilCard.onclick = openPoll;
-
-    // Status
-    function setStatus(st) {
-      poll.state = st;
-      statusBadge.className = "poll-status poll-status-" + st;
-      statusBadge.textContent =
-        st === "ready" ? "Ready" : st === "active" ? "Active" : "Ended";
-      if (pollBtn) pollBtn.classList.toggle("poll-active", st === "active");
-    }
-
-    // Timer
-    function clearTimer() {
-      if (poll.timerInterval) {
-        clearInterval(poll.timerInterval);
-        poll.timerInterval = null;
-      }
-    }
-    function fmtTime(s) {
-      const m = Math.floor(s / 60),
-        sec = s % 60;
-      return m > 0 ? m + ":" + String(sec).padStart(2, "0") : String(s);
-    }
-
-    function updateTimerUI() {
-      const v = fmtTime(poll.timerRemaining);
-      timerValue.textContent = v;
-      pinnedTimer.textContent = v;
-      timerDisplay.classList.remove("poll-timer-warn", "poll-timer-danger");
-      if (poll.timerRemaining <= 10 && poll.timerRemaining > 0)
-        timerDisplay.classList.add("poll-timer-danger");
-      else if (poll.timerRemaining <= 20)
-        timerDisplay.classList.add("poll-timer-warn");
-    }
-
-    // Build vote rows
-    function buildVoteUI(container, interactive) {
-      container.innerHTML = "";
-      KEYS.forEach((k) => {
-        const row = document.createElement("div");
-        row.className = "poll-vote-row";
-        row.dataset.vote = k;
-        const lbl = document.createElement("span");
-        lbl.className = "poll-vote-label";
-        lbl.textContent = k;
-        const cnt = document.createElement("span");
-        cnt.className = "poll-vote-count";
-        cnt.textContent = poll.votes[k];
-        cnt.dataset.voteCount = k;
-        row.appendChild(lbl);
-        row.appendChild(cnt);
-        if (interactive) {
-          const minus = document.createElement("button");
-          minus.className = "poll-vote-btn poll-vote-minus";
-          minus.textContent = "\u2212";
-          minus.title = "Remove vote";
-          minus.disabled = poll.state !== "active";
-          minus.onclick = () => {
-            if (poll.state !== "active") return;
-            if (poll.votes[k] > 0) {
-              poll.votes[k]--;
-              syncCounts();
-            }
-          };
-          const plus = document.createElement("button");
-          plus.className = "poll-vote-btn poll-vote-plus";
-          plus.textContent = "+";
-          plus.title = "Add vote";
-          plus.disabled = poll.state !== "active";
-          plus.onclick = () => {
-            if (poll.state !== "active") return;
-            poll.votes[k]++;
-            syncCounts();
-          };
-          row.appendChild(minus);
-          row.appendChild(plus);
-        }
-        container.appendChild(row);
-      });
-    }
-
-    function syncCounts() {
-      const total = KEYS.reduce((s, k) => s + poll.votes[k], 0);
-      document.querySelectorAll("[data-vote-count]").forEach((el) => {
-        el.textContent = poll.votes[el.dataset.voteCount];
-      });
-      totalEl.querySelector("span").textContent = total;
-      if (pinnedTotal) {
-        pinnedTotal.style.display = "block";
-        pinnedTotal.querySelector("span").textContent = total;
-      }
-      if (poll.resultsVisible) buildResults();
-    }
-
-    // Results
-    function buildResults() {
-      const total = KEYS.reduce((s, k) => s + poll.votes[k], 0);
-      const mx = Math.max(...KEYS.map((k) => poll.votes[k]));
-      [resultsArea, pinnedResults].forEach((c) => {
-        if (!c) return;
-        c.innerHTML = "";
-        KEYS.forEach((k) => {
-          const v = poll.votes[k],
-            pct = total > 0 ? Math.round((v / total) * 100) : 0;
-          const w = document.createElement("div");
-          w.className =
-            "poll-result-bar-wrap" + (v > 0 && v === mx ? " poll-winner" : "");
-          w.dataset.res = k;
-          w.innerHTML =
-            '<div class="poll-result-header"><span class="poll-result-opt">' +
-            k +
-            '</span><span class="poll-result-pct">' +
-            v +
-            " vote" +
-            (v !== 1 ? "s" : "") +
-            " \u00b7 " +
-            pct +
-            '%</span></div><div class="poll-result-track"><div class="poll-result-fill" style="width:' +
-            pct +
-            '%"></div></div>';
-          c.appendChild(w);
-        });
-      });
-    }
-
-    // Start poll (called by timer button click)
-    function startPoll(secs) {
-      clearTimer();
-      poll.votes = { A: 0, B: 0, C: 0, D: 0 };
-      poll.timerTotal = secs;
-      poll.resultsVisible = false;
-      setStatus("active");
-      endBtn.disabled = false;
-      toggleResultsBtn.style.display = "none";
-      resultsArea.style.display = "none";
-      resultsArea.innerHTML = "";
-
-      // Highlight active timer btn
-      timerBtnsWrap
-        .querySelectorAll(".poll-timer-btn")
-        .forEach((b) =>
-          b.classList.toggle("active", parseInt(b.dataset.secs, 10) === secs),
-        );
-
-      // Timer display
-      timerDisplay.classList.add("visible");
-      timerDisplay.classList.remove("poll-timer-warn", "poll-timer-danger");
-      if (secs === 0) {
-        timerValue.textContent = "\u221e";
-        timerLabel.textContent = "timeless poll active";
-        pinnedTimer.textContent = "\u221e";
-      } else {
-        poll.timerRemaining = secs;
-        timerLabel.textContent = "seconds remaining";
-        updateTimerUI();
-        poll.timerInterval = setInterval(() => {
-          poll.timerRemaining--;
-          if (poll.timerRemaining <= 0) {
-            poll.timerRemaining = 0;
-            updateTimerUI();
-            endPoll();
-            return;
-          }
-          updateTimerUI();
-        }, 1000);
-      }
-
-      // Build voting
-      buildVoteUI(votingArea, true);
-      totalEl.querySelector("span").textContent = "0";
-
-      // Pinned card
-      if (pinCheck.checked) {
-        showPinned();
-      }
-
-      if (typeof showStatusToast === "function")
-        showStatusToast("Poll started!");
-    }
-
-    // Timer buttons
-    timerBtnsWrap.querySelectorAll(".poll-timer-btn").forEach((btn) => {
-      btn.onclick = () => startPoll(parseInt(btn.dataset.secs, 10));
-    });
-
-    // End
-    function endPoll() {
-      clearTimer();
-      setStatus("ended");
-      endBtn.disabled = true;
-      timerLabel.textContent = "poll ended";
-      timerValue.textContent = "\u2713";
-      pinnedTimer.textContent = "\u2713";
-      timerDisplay.classList.remove("poll-timer-warn", "poll-timer-danger");
-      document
-        .querySelectorAll(".poll-vote-btn")
-        .forEach((b) => (b.disabled = true));
-      timerBtnsWrap
-        .querySelectorAll(".poll-timer-btn")
-        .forEach((b) => b.classList.remove("active"));
-      poll.resultsVisible = true;
-      buildResults();
-      resultsArea.style.display = "flex";
-      toggleResultsBtn.style.display = "flex";
-      toggleResultsBtn.textContent = "\ud83d\udcca Hide Results";
-      if (pinCheck.checked) pinnedResults.style.display = "flex";
-      if (typeof showStatusToast === "function") showStatusToast("Poll ended!");
-    }
-    endBtn.onclick = () => {
-      if (poll.state === "active") endPoll();
-    };
-
-    // Reset
-    resetBtn.onclick = () => {
-      clearTimer();
-      setStatus("ready");
-      poll.votes = { A: 0, B: 0, C: 0, D: 0 };
-      poll.resultsVisible = false;
-      endBtn.disabled = true;
-      timerDisplay.classList.remove(
-        "visible",
-        "poll-timer-warn",
-        "poll-timer-danger",
-      );
-      timerValue.textContent = "\u2014";
-      timerLabel.textContent = "select timer to start";
-      timerBtnsWrap
-        .querySelectorAll(".poll-timer-btn")
-        .forEach((b) => b.classList.remove("active"));
-      buildVoteUI(votingArea, false);
-      totalEl.querySelector("span").textContent = "0";
-      toggleResultsBtn.style.display = "none";
-      resultsArea.style.display = "none";
-      resultsArea.innerHTML = "";
-      pinnedCard.classList.remove("visible");
-      pinnedVoting.innerHTML = "";
-      pinnedResults.innerHTML = "";
-      pinnedResults.style.display = "none";
-      pinnedTotal.style.display = "none";
-      pinnedTimer.textContent = "";
-      if (typeof showStatusToast === "function") showStatusToast("Poll reset");
-    };
-
-    // Toggle results
-    toggleResultsBtn.onclick = () => {
-      poll.resultsVisible = !poll.resultsVisible;
-      if (poll.resultsVisible) {
-        buildResults();
-        resultsArea.style.display = "flex";
-        toggleResultsBtn.textContent = "\ud83d\udcca Hide Results";
-        if (pinCheck.checked) pinnedResults.style.display = "flex";
-      } else {
-        resultsArea.style.display = "none";
-        toggleResultsBtn.textContent = "\ud83d\udcca Results";
-        pinnedResults.style.display = "none";
-      }
-    };
-
-    // Pin to board
-    function showPinned() {
-      buildVoteUI(pinnedVoting, poll.state === "active");
-      const t = KEYS.reduce((s, k) => s + poll.votes[k], 0);
-      pinnedTotal.style.display = "block";
-      pinnedTotal.querySelector("span").textContent = t;
-      if (poll.resultsVisible) {
-        buildResults();
-        pinnedResults.style.display = "flex";
-      }
-      pinnedCard.classList.add("visible");
-      if (poll.state === "active") {
-        pinnedTimer.textContent =
-          poll.timerTotal === 0 ? "\u221e" : fmtTime(poll.timerRemaining);
-      } else if (poll.state === "ended") {
-        pinnedTimer.textContent = "\u2713";
-      } else {
-        pinnedTimer.textContent = "";
-      }
-    }
-    pinCheck.onchange = () => {
-      if (pinCheck.checked && poll.state !== "ready") showPinned();
-      else pinnedCard.classList.remove("visible");
-    };
-    makeDraggable(pinnedCard, pinnedHead);
-
-    // Escape to close
-    panel.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") closePoll();
-      e.stopPropagation();
-    });
-
-    // Initial voting UI (disabled)
-    buildVoteUI(votingArea, false);
-    refreshIcons();
-  })();
-
   boot();
 })().catch((error) => {
   console.error("INFI-BOARD startup failed", error);
+  const ob = document.getElementById("classroomOnboarding");
+  if (ob) {
+    ob.classList.add("co-hidden", "hidden");
+    ob.style.display = "none";
+  }
+  const appEl = document.querySelector(".app");
+  if (appEl) {
+    appEl.classList.remove("co-locked", "hidden");
+    appEl.style.display = "";
+  }
+  const stageEl = document.getElementById("stage");
+  if (stageEl) stageEl.classList.remove("hidden");
   const status = document.getElementById("status");
   if (status) status.textContent = "Startup failed";
 });
 
 // Safety auto-fallback: Ensure app is never blank
-document.addEventListener("DOMContentLoaded", () => {
-  // Immediate auto-unlock to guarantee app UI & whiteboard are 100% visible
+function ensureAppNeverBlank() {
+  const ob = document.getElementById("classroomOnboarding");
+  if (ob && !ob.children.length) {
+    ob.classList.add("co-hidden", "hidden");
+    ob.style.display = "none";
+  }
   const appEl = document.querySelector(".app");
-  if (appEl) appEl.classList.remove("co-locked");
+  if (appEl) {
+    appEl.classList.remove("co-locked", "hidden");
+    appEl.style.display = "";
+  }
   const stageEl = document.getElementById("stage");
   if (stageEl) stageEl.classList.remove("hidden");
-  setTimeout(() => {
-    const app = document.querySelector(".app");
-    const onboarding = document.getElementById("classroomOnboarding");
-    if (
-      app &&
-      app.classList.contains("hidden") &&
-      (!onboarding || onboarding.classList.contains("hidden"))
-    ) {
-      app.classList.remove("hidden");
-      const stage = document.getElementById("stage");
-      if (stage) stage.classList.remove("hidden");
-      if (typeof render === "function") render();
-    }
-  }, 500);
-});
+}
+
+ensureAppNeverBlank();
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", ensureAppNeverBlank);
+}
+setTimeout(ensureAppNeverBlank, 100);
+setTimeout(ensureAppNeverBlank, 500);

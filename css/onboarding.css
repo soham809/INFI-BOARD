@@ -26,8 +26,12 @@
   -webkit-font-smoothing: antialiased;
 }
 
-#classroomOnboarding.co-hidden {
+#classroomOnboarding.co-hidden,
+#classroomOnboarding.hidden,
+#classroomOnboarding:empty {
   display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
 }
 
 #classroomOnboarding.co-exiting {

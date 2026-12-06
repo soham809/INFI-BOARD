@@ -1,5 +1,5 @@
 // INFI-BOARD Service Worker - Optimized Cache Eviction & Offline Support
-const CACHE_NAME = 'infi-board-v5';
+const CACHE_NAME = 'infi-board-v7';
 const CDN_CACHE = 'infi-cdn-cache-v1';
 const MAX_CDN_ITEMS = 50; // Storage limit for CDN cache to prevent bloat on 2GB/4GB Android devices
 
@@ -18,9 +18,9 @@ const PRECACHE_ASSETS = [
   './js/app.js',
   './js/utils/constants.js',
   './js/utils/helpers.js',
+  './js/utils/storage.js',
   './js/performance/dom-cache.js',
   './js/performance/memory-manager.js',
-  './js/utils/storage.js',
   './js/pdf/pdf-cache.js',
   './js/pdf/pdf-loader.js',
   './js/annotation/canvas-engine.js',
@@ -33,16 +33,25 @@ async function trimCache(cacheName, maxItems) {
   const keys = await cache.keys();
   if (keys.length > maxItems) {
     await cache.delete(keys[0]);
-    trimCache(cacheName, maxItems);
+    return trimCache(cacheName, maxItems);
   }
 }
 
+// Cache writes are opportunistic: a quota or permission failure must never
+// surface as an unhandled rejection on top of the request it belongs to.
+function putQuietly(cacheName, request, response) {
+  caches.open(cacheName)
+    .then(cache => cache.put(request, response))
+    .catch(() => {});
+}
+
 self.addEventListener('install', (event) => {
-  // Pre-cache essential assets in background
+  // Add one by one so a single unavailable asset cannot abort the whole
+  // precache and leave the board with no offline shell.
   event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => {
-      return cache.addAll(PRECACHE_ASSETS);
-    })
+    caches.open(CACHE_NAME).then(cache =>
+      Promise.all(PRECACHE_ASSETS.map(url => cache.add(url).catch(() => {})))
+    )
   );
   self.skipWaiting();
 });
@@ -58,6 +67,9 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
+  // CacheStorage only accepts GET; anything else must go straight to the page.
+  if (event.request.method !== 'GET') return;
+
   const url = new URL(event.request.url);
 
   // Cache CDN scripts (jsPDF, PDF.js, lucide) with storage limit eviction
@@ -68,8 +80,8 @@ self.addEventListener('fetch', (event) => {
           if (cached) return cached;
           return fetch(event.request).then(response => {
             if (response.ok) {
-              cache.put(event.request, response.clone());
-              trimCache(CDN_CACHE, MAX_CDN_ITEMS);
+              putQuietly(CDN_CACHE, event.request, response.clone());
+              trimCache(CDN_CACHE, MAX_CDN_ITEMS).catch(() => {});
             }
             return response;
           }).catch(() => cached);
@@ -84,10 +96,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       caches.match(event.request).then(cached => {
         const fetchPromise = fetch(event.request).then(response => {
-          if (response.ok) {
-            const clone = response.clone();
-            caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone));
-          }
+          if (response.ok) putQuietly(CACHE_NAME, event.request, response.clone());
           return response;
         }).catch(err => {
           if (!cached) throw err;

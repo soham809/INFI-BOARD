@@ -1,173 +1,257 @@
-# 🎓 INFI-BOARD
+<div align="center">
 
-> **Next-Generation Smart Digital Whiteboard & Interactive Classroom Presentation Suite**  
-> *A high-performance, PWA-enabled interactive whiteboard designed for modern interactive flat panels (IFPs), tablets, and desktop browsers. Built by INFI-VERSE.*
+<img src="assets/logo-512.png" alt="INFI-BOARD Logo" width="160" />
+
+# ♾️ INFI-BOARD
+
+### **Next-Generation Smart Digital Whiteboard & Interactive Classroom Suite**
+
+*Built with pure HTML5 Canvas, CSS3 & Vanilla ES6+ — 60fps ultra-smooth inking, PDF/PPTX teaching, 3D geometry, and smart classroom utilities with full offline PWA support.*
+
+<p>
+  <img src="https://img.shields.io/badge/INFI--VERSE-Product-2563EB?style=for-the-badge&logo=sparkles&logoColor=white" alt="INFI-VERSE Product" />
+  <img src="https://img.shields.io/badge/HTML5-Canvas_60fps-E34F26?style=for-the-badge&logo=html5&logoColor=white" alt="HTML5 Canvas" />
+  <img src="https://img.shields.io/badge/CSS3-Glassmorphism-1572B6?style=for-the-badge&logo=css3&logoColor=white" alt="CSS3" />
+  <img src="https://img.shields.io/badge/JavaScript-ES6%2B_Vanilla-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black" alt="JavaScript ES6+" />
+  <img src="https://img.shields.io/badge/PWA-Offline_Ready-06B6D4?style=for-the-badge&logo=pwa&logoColor=white" alt="PWA Offline Ready" />
+  <img src="https://img.shields.io/badge/Zero_Build-Instant_Run-10B981?style=for-the-badge&logo=rocket&logoColor=white" alt="Zero Build" />
+</p>
+
+<p>
+  <a href="#-overview">🌟 Overview</a> •
+  <a href="#-drawing--inking-studio">🎨 Drawing Studio</a> •
+  <a href="#-shapes--3d-geometry">📐 Geometry</a> •
+  <a href="#-classroom-utilities-suite">🧰 Classroom Tools</a> •
+  <a href="#-architecture--performance">⚡ Architecture</a> •
+  <a href="#-keyboard-shortcuts">🔑 Shortcuts</a> •
+  <a href="#-getting-started">🚀 Quick Start</a>
+</p>
+
+</div>
 
 ---
 
 ## 🌟 Overview
 
-**INFI-BOARD** is a modern, responsive, and feature-rich digital smart-board and PDF teaching suite. Engineered with vanilla web standards (HTML5 Canvas, CSS3, JavaScript ES6+), it delivers buttery-smooth 60fps drawing, comprehensive PDF annotation, multi-touch gesture support, and smart classroom presentation tools—with **zero mandatory cloud dependencies** and **full offline support**.
+**INFI-BOARD** is a high-performance, browser-native digital smart-board and interactive presentation workspace engineered specifically for **Interactive Flat Panels (IFPs)**, **Android Smart TVs**, **stylus tablets / iPads**, and **desktop browsers**.
 
-Whether deployed on classroom interactive flat panels (Android/Windows IFP), iPads, stylus tablets, or desktop web browsers, INFI-BOARD provides an intuitive interface tailored for educators, lecturers, and visual presenters.
+With **zero build tools** and **full offline Service Worker caching**, INFI-BOARD transforms any screen into an expressive classroom canvas featuring buttery-smooth 60fps multi-touch ink, multi-page PDF & PowerPoint annotation, interactive math & geometry instruments, and local session persistence.
 
----
-
-## 🚀 Key Features
-
-### 1. ✍️ Professional Drawing & Inking Engine
-* **Multi-Touch & Simultaneous Writers**: Supports multiple students or teachers writing simultaneously on multi-touch screens.
-* **Palm Rejection & Natural Palm Erasing**: Automatically distinguishes between stylus tips and palm touches; supports instant palm erasing.
-* **Predictive Tip Trajectory**: Real-time tip prediction reduces visual latency to near-zero for natural pen feel.
-* **6 Specialized Brush Styles**:
-  * **Smooth Pen (`round`)**: Clean, solid, continuous digital ink.
-  * **Chalk**: Stippled, blackboard-textured chalk effect with dynamic dash intervals.
-  * **Flat Brush**: Calligraphic chisel-tip angle modulation.
-  * **Chinese Calligraphy**: Sinusoidal pressure and double-pass tapered ink strokes.
-  * **Highlighter**: Semi-transparent, multiply-blend marker for highlighting text and diagrams without obscuring content.
-  * **Laser Pointer**: Glowing, decaying particle trail for emphasizing points during lectures without leaving permanent marks.
-* **Color Studio**: 18 instant vibrant palette swatches, custom hex color picker, live fill sliders for stroke size, opacity, and laser decay time.
-* **Sticker & Emoji Grid**: Fast one-tap stamping of educational and reaction emojis onto the canvas.
-
----
-
-### 2. 📐 Geometric Shapes & Mathematical Construction
-* **2D Shapes**: Rectangles, Rounded Rectangles, Circles, Ellipses, Triangles, Right Triangles, Stars, Regular Polygons (Pentagon, Hexagon), Diamonds, Clouds, Speech Bubbles, and Hearts.
-* **3D Shapes**: Interactive perspective models including Cubes, Cuboids, Spheres, Cylinders, Cones, Frustums, Pyramids, Prisms, Octahedrons, Hemispheres, and Tetrahedrons.
-* **Lines & Connectors**: Solid lines, dashed lines, dotted lines, single-headed arrows, double-headed arrows, and orthogonal flowchart connectors.
-* **Interactive Compass**: On-screen drawing compass for precise circle and arc geometry.
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>🎯 Built for Live Teaching</h3>
+      <ul>
+        <li><b>Multi-Touch &amp; Stylus Ready</b> — Simultaneous writers, Stylus-Only mode, and Finger Writing toggle.</li>
+        <li><b>Palm Rejection &amp; Prediction</b> — Predictive tip trajectory minimizes stroke lag on large touchscreens.</li>
+        <li><b>Multi-Format Boards</b> — White, Green Chalkboard, Black Board, Ruled, Grid, Dot Grid, or Custom Colour/Image backgrounds.</li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <h3>⚡ Engineered for Speed</h3>
+      <ul>
+        <li><b>Dual-Canvas Pipeline</b> — Separates committed strokes from live 60fps pointer gestures.</li>
+        <li><b>Low-Spec Hardware Mode</b> — Automatically optimizes shadows, blurs, and virtual caches for 2GB/4GB Android IFPs.</li>
+        <li><b>Offline-First PWA</b> — Installable from Chrome/Edge with precached shell &amp; CDN eviction limits.</li>
+      </ul>
+    </td>
+  </tr>
+</table>
 
 ---
 
-### 3. 🛡️ Intelligent Eraser Engine
-* **Precision Freehand Stroke Splitting**: Slices and erases individual ink segments precisely where the eraser path intersects strokes.
-* **Shape & Cutout Immunity**: Shapes (2D & 3D), cropped regions, cutouts, image stickers, text boxes, and lines are **strictly protected** from the eraser tool. They can never be accidentally erased by the pen eraser.
-* **Non-Destructive Live Preview**: Eraser gestures punch holes strictly into freehand ink without clipping or glitching protected background objects.
-* **Clear Slide**: Quick full-slide wipe button with history preservation for instant clean slate.
+## 🎨 Drawing & Inking Studio
+
+The floating **Paintbrush Studio** (`#drawPopover`) pairs a distraction-free dark glass UI with expressive digital ink engines:
+
+### 🖌️ 6 Specialized Brush Styles
+
+| Badge | Brush | Visual Style & Ideal Classroom Use |
+| :--- | :--- | :--- |
+| ![Pen](https://img.shields.io/badge/01-Smooth_Pen-0284C7?style=flat-square) | **Smooth Pen** | Crisp, anti-aliased continuous digital ink with predictive tip smoothing |
+| ![Flat](https://img.shields.io/badge/02-Flat_Brush-0EA5E9?style=flat-square) | **Flat Brush** | Calligraphic chisel-tip stroke with directional angle modulation |
+| ![Marker](https://img.shields.io/badge/03-Marker-A855F7?style=flat-square) | **Marker / Highlighter** | Semi-transparent multiply-blend ink for emphasizing PDF text & diagrams |
+| ![Chinese](https://img.shields.io/badge/04-Chinese_Brush-B45309?style=flat-square) | **Chinese Calligraphy** | Sinusoidal pressure sensitivity with double-pass tapered ink tails |
+| ![Chalk](https://img.shields.io/badge/05-Chalk-64748B?style=flat-square) | **Blackboard Chalk** | Textured, stippled chalk grain — shines on Green & Black board themes |
+| ![Laser](https://img.shields.io/badge/06-Laser_Pointer-EF4444?style=flat-square) | **Laser Pointer** | Glowing particle trail with adjustable decay timer (`200ms` – `4000ms`) |
+
+### 🌈 Color Studio, Sliders & Stamps
+* **18 Vibrant Quick Swatches** + **Interactive HSV Color Wheel** + **Live Hex Preview** + **"Pick from Board" Eyedropper**.
+* **Precision Controls**: Live stroke size (`1px`–`46px` with preview dot), opacity (`5%`–`100%`), and laser trail duration.
+* **Emoji & Sticker Mode**: Dedicated one-tap emoji stamp tray integrated right inside the Draw Studio.
 
 ---
 
-### 4. ✂️ Smart Selection, Lasso & Object Manipulation
-* **Ray-Casting Point-in-Polygon Lasso**: Freehand lasso selection accurately captures objects within the drawn boundary without accidental bounding-box spillover.
-* **Tap-to-Deselect**: In a multi-selection group, tap any individual item to deselect just that item while keeping the rest selected.
-* **Cyan Dashed Visual Indicators**: Individual selection indicators show exactly which objects are active.
-* **Floating Vertical Object Editor (`#objectEditToolbar`)**:
-  * Automatically anchors beside selected elements.
-  * Fill color swatch popover with custom picker.
-  * Border color swatch popover.
-  * Stroke width slider and object scale tools (-10% / +10%).
-  * Quick Actions: Duplicate, Copy, Rotate (-15° / +15°), Layer Order (Bring to Front, Send to Back), Lock/Unlock, Group/Ungroup, and Delete.
-* **Snip / Crop / Extract Region**: Draw around any area of a slide or PDF and tap **✂️ Crop / Extract Area** to convert that region into an independent, movable sticker.
+## 📐 Shapes & 3D Geometry
+
+Unified inside the **Shapes & Lines Studio** with three dedicated icon-grid tabs:
+
+<details open>
+<summary><b>Click to explore all 41 built-in geometric primitives & connectors</b></summary>
+<br />
+
+| Category | Count | Included Shapes & Styles |
+| :--- | :---: | :--- |
+| ![2D](https://img.shields.io/badge/2D_Shapes-16_Primitives-38BDF8?style=flat-square) | **16** | Rectangle, Rounded Rectangle, Square, Circle, Ellipse / Oval, Equilateral Triangle, Right Triangle, Diamond / Rhombus, Parallelogram, Trapezoid, Pentagon, Hexagon, Octagon, Star, Heart, Cross / Plus |
+| ![3D](https://img.shields.io/badge/3D_Models-12_Solids-8B5CF6?style=flat-square) | **12** | Cube, Cuboid, Sphere, Hemisphere, Cylinder, Cone, Frustum, Square Pyramid, Tetrahedron, Triangular Prism, Hexagonal Prism, Octahedron |
+| ![Lines](https://img.shields.io/badge/Lines_%26_Arrows-13_Connectors-10B981?style=flat-square) | **13** | Straight Line, Arrow, Double Arrow, Dotted, Dotted Arrow, Dotted Double Arrow, Dashed, Dashed Arrow, Dashed Double Arrow, Curved Line, Curved Arrow, Step / Elbow Line, Dimension / Measure Line |
+
+</details>
 
 ---
 
-### 5. 📄 PDF Annotation & Slide Management
-* **Multi-Page PDF Importing**: Open textbooks, worksheets, and exam papers directly into the canvas.
-* **Left-Hand Slide Navigator**: Collapsible slide thumbnail drawer with reordering, cloning, and slide creation.
-* **Slide Grid Overlay**: Toggle ruled lines, grid paper, dot grid, or coordinate axes for neat handwriting and math demonstrations.
-* **PDF Export**: Export entire annotated whiteboard sessions or individual slides as high-resolution PDF documents.
+## 🛡️ Smart Eraser, Lasso & Floating Object Editor
+
+### ✂️ Intelligent Selection & Manipulation
+* **Ray-Casting Lasso Selection**: Freehand lasso accurately selects strokes, shapes, text boxes, images, and cutouts inside the drawn loop.
+* **Floating Vertical Object Editor**: Anchors cleanly beside active selections with quick controls:
+  * **Style**: Fill color, border color, stroke width, flip horizontal/vertical, and line arrow/dash toggles.
+  * **Transform**: Scale smaller/larger, rotate (`-15°` / `+15°`), directional nudging, and **Ink → Text** conversion for freehand writing.
+  * **Arrange**: Align (`Left`, `Mid`, `Right`, `Top`, `Middle`, `Base`), Distribute (`Spread X` / `Spread Y`), Layer ordering (`Front`, `Back`, `Up`, `Down`), Group/Ungroup, Lock/Unlock, Copy, Paste, and Duplicate.
+* **Draw Over Image Mode**: Dedicated toggle for annotating directly on top of placed images without accidentally dragging them.
+
+### 🧹 Protected Eraser Engine
+* **Precision Ink Splitting**: Slices freehand ink strokes along the exact eraser path.
+* **Shape & Media Immunity**: 2D/3D shapes, lines, images, and text objects are protected from accidental pen erasing.
+* **One-Tap Clear Slide**: Full-slide wipe inside the eraser popover with Undo history safety.
 
 ---
 
-### 6. 🧰 Classroom Presentation Utilities
-* **Stopwatch & Countdown Timer**: Draggable floating widget for timed classroom exercises and quizzes.
-* **Scientific Calculator**: On-canvas calculator for math, physics, and chemistry lessons.
-* **Interactive Graph Plotter**: Plot mathematical formulas and functions in real-time.
-* **Student Poll Panel**: Create and conduct instant polls directly from the whiteboard.
-* **Screen Magnifier**: Zoom in on intricate PDF diagrams or tiny formulas.
-* **Embedded Web Browser**: In-app mini browser for looking up diagrams and web resources without leaving the presentation.
-* **Rich Text Tool**: Format and place high-contrast text boxes across the board.
+## 📄 Multi-Format Teaching & Slide Management
+
+* **📚 PDF & PowerPoint Import**: Open multi-page `.pdf` textbooks/worksheets (via `PDF.js`) and `.pptx` presentations (via `JSZip`).
+* **🎬 Rich Media Canvas**: Embed local **Images**, **Video**, and **Audio** clips directly onto slides.
+* **🗂️ Virtualized Slide Navigator**: Collapsible right-hand sidebar (`PAGES`) with IntersectionObserver lazy thumbnails, slide reordering, duplication, deletion, and blank slide insertion.
+* **🕰️ Version History & Preview Mode**: Name slide snapshots, preview past versions in a read-only banner, and restore with one click.
+* **☁️ Export & INFI-CLOUD**: Flatten and export annotated multi-page sessions to high-resolution **PDF** (`jsPDF`), or sync via **INFI-CLOUD**.
 
 ---
 
-### 7. ⚡ Architecture & Performance Optimization
-* **Dual-Layer Canvas Architecture**:
-  * **Base Canvas (`strokesBaseCanvas`)**: Renders committed objects off-screen to avoid full redraws on every pointer tick.
-  * **Live Gesture Canvas (`drawCanvas`)**: Handles high-frequency real-time pen strokes, predicted tips, and interactive selection overlays at 60fps.
-* **Low-Spec Hardware Mode (`body.perf-mode`)**: Specially optimized for 2GB/4GB Android Smart TV / IFP hardware. Automatically disables heavy box-shadows, blurs, and backdrop filters for sustained smooth frame rates.
-* **PWA & Offline First (`sw.js`)**: Progressive Web App installable from Chrome/Edge with offline service worker precaching.
+## 🧰 Classroom Utilities Suite
+
+All **15 interactive teaching instruments** live inside the sidebar **Tools** tab as draggable floating widgets:
+
+<div align="center">
+
+| Instrument | Purpose | Instrument | Purpose | Instrument | Purpose |
+| :---: | :--- | :---: | :--- | :---: | :--- |
+| 🌐 **Web Search** | Multi-tab mini browser & diagram pinning | 📈 **Graph Plotter** | Desmos-style multi-function math plotter | 🧮 **Scientific Calc** | Full scientific calculator on canvas |
+| 📐 **Protractor** | Interactive angle measurement tool | 📏 **Ruler** | Draggable & rotatable straightedge | 🧭 **Compass** | Precision circle & arc construction |
+| 🔺 **Set-Square** | Right-angle geometry drafting tool | ⏱️ **Timer / Watch** | Countdown timer & stopwatch widget | 🔦 **Spotlight** | Focus audience attention on key regions |
+| 🎭 **Screen Curtain** | Reveal slide content progressively | 📝 **Sticky Notes** | Movable classroom reminder cards | 📱 **QR Generator** | Instant scannable QR codes for links |
+| 🎲 **Dice / Random** | Gamified classroom randomizer | ⊞ **Graph / Grid** | Toggleable grid & coordinate overlays | 🔍 **Magnifier Lens** | Zoom into tiny formulas & PDF details |
+
+</div>
 
 ---
 
-## 📁 Directory Structure
+## ⚡ Architecture & Performance
+
+INFI-BOARD uses a modular vanilla architecture designed to sustain 60fps even on memory-constrained Android smart boards:
+
+```mermaid
+flowchart LR
+    A["👆 Touch / Stylus Input"] --> B["🎯 Dual-Canvas Engine<br/>(canvas-engine.js)"]
+    B --> C["🖼️ Base Strokes Cache"]
+    B --> D["⚡ Live 60fps Draw Canvas"]
+    E["📄 PDF / PPTX Loader<br/>(pdf-loader.js)"] --> F["🧠 Virtual PDF Cache<br/>(pdf-cache.js)"]
+    F --> G["🖼️ pdfCanvas Layer"]
+    H["🗂️ Slide Sidebar"] --> I["👁️ IntersectionObserver<br/>(thumbnails.js)"]
+    J["⚙️ Memory Manager<br/>(memory-manager.js)"] -.->|"Idle GC & Blob Release"| F
+    K["📡 Service Worker<br/>(sw.js)"] -->|"Offline Precache & CDN Cap"| L["💾 LocalStorage & PWA"]
+
+    style A fill:#2563eb,stroke:#60a5fa,color:#fff
+    style B fill:#0ea5e9,stroke:#38bdf8,color:#fff
+    style F fill:#8b5cf6,stroke:#a78bfa,color:#fff
+    style K fill:#10b981,stroke:#34d399,color:#fff
+```
+
+### 📁 Directory Structure
 
 ```text
-INFI-BOARD-main/main/
-├── assets/                    # Optimized transparent branding logos & icons
-│   ├── INFI-BOARD.png         # Master transparent logo
-│   ├── logo-512.png           # 512px high-res splash & onboarding logo
-│   ├── logo-192.png           # 192px mobile, favicon, and topbar icon
-│   └── logo.png               # Web standard asset
-├── css/                       # Modular stylesheets
-│   ├── app.css                # Core smart-board styling & component layout
-│   ├── onboarding.css         # Welcome dialog and session selector
-│   ├── animations.css         # Transitions and smooth UI keyframes
-│   └── performance.css        # Low-memory device optimization overrides
-├── js/                        # JavaScript application engine
-│   ├── app.js                 # Primary application controller & drawing engine
-│   ├── annotation/            # Canvas engine & geometry submodules
-│   ├── pdf/                   # PDF.js loader & page caching
-│   ├── performance/           # Memory manager & DOM caching
-│   ├── ui/                    # Thumbnail sidebar & UI controllers
-│   └── utils/                 # Coordinate transformations & helper math
-├── env.js                     # Environment & runtime configurations
-├── index.html                 # Main application single-page layout
-├── sw.js                      # Service Worker for offline PWA caching
-└── README.md                  # Comprehensive documentation
+INFI-BOARD/
+├── assets/
+│   ├── INFI-BOARD.png               # Primary brand mark
+│   ├── INFI-BOARD-transparent.png   # Transparent logo asset
+│   ├── logo-512.png                 # Splash & high-res PWA icon
+│   ├── logo-192.png                 # Favicon, mobile & topbar icon
+│   └── logo.png                     # Standard web logo
+├── css/
+│   ├── app.css                      # Core smart-board UI, glass docks & popovers
+│   ├── onboarding.css               # Classroom onboarding & session styles
+│   ├── animations.css               # Fluid transitions & keyframes
+│   └── performance.css              # Low-spec device (body.perf-mode) overrides
+├── js/
+│   ├── app.js                       # Core controller, brushes, tools & widgets
+│   ├── annotation/
+│   │   └── canvas-engine.js         # rAF-throttled dual-canvas rendering pipeline
+│   ├── pdf/
+│   │   ├── pdf-loader.js            # PDF.js worker & document initialization
+│   │   └── pdf-cache.js             # Virtualized 1–3 page render cache & cleanup
+│   ├── performance/
+│   │   ├── dom-cache.js             # Cached DOM selector lookups
+│   │   └── memory-manager.js        # Canvas disposal & idle garbage collection
+│   ├── ui/
+│   │   └── thumbnails.js            # IntersectionObserver lazy slide thumbnails
+│   └── utils/
+│       ├── constants.js             # Default canvas sizes, palettes & board themes
+│       ├── helpers.js               # Math & formatting helpers
+│       └── storage.js               # Safe JSON LocalStorage wrapper
+├── env.js                           # Runtime API & environment configuration
+├── index.html                       # Single-page smart-board layout
+├── sw.js                            # Service Worker (offline shell + capped CDN cache)
+└── README.md                        # Documentation
 ```
 
 ---
 
-## ⌨️ Keyboard Shortcuts
+## 🔑 Keyboard Shortcuts
 
-| Shortcut | Action |
-| :--- | :--- |
-| `Ctrl + Z` / `Cmd + Z` | Undo last stroke / action |
-| `Ctrl + Y` / `Ctrl + Shift + Z` | Redo action |
-| `Ctrl + C` / `Cmd + C` | Copy selected object(s) |
-| `Ctrl + V` / `Cmd + V` | Paste copied object(s) |
-| `Ctrl + D` | Duplicate selected object(s) |
-| `Delete` / `Backspace` | Delete selected object(s) |
-| `Ctrl + A` | Select all objects on the current slide |
-| `P` | Switch to Pen tool |
-| `E` | Switch to Eraser tool |
-| `S` | Switch to Selector tool |
-| `L` | Switch to Laser Pointer |
-| `[` / `]` | Decrease / Increase stroke width |
-| `Arrow Left` / `Page Up` | Previous slide |
-| `Arrow Right` / `Page Down` | Next slide |
-| `F11` | Toggle Fullscreen Mode |
+| Shortcut | Action | Shortcut | Action |
+| :--- | :--- | :--- | :--- |
+| <kbd>Ctrl</kbd> + <kbd>Z</kbd> / <kbd>⌘</kbd> + <kbd>Z</kbd> | Undo last action | <kbd>P</kbd> | Switch to **Pen** |
+| <kbd>Ctrl</kbd> + <kbd>Y</kbd> / <kbd>⌘</kbd> + <kbd>Y</kbd> | Redo action | <kbd>H</kbd> | Switch to **Highlighter** |
+| <kbd>Ctrl</kbd> + <kbd>C</kbd> / <kbd>⌘</kbd> + <kbd>C</kbd> | Copy selected object(s) | <kbd>E</kbd> | Switch to **Eraser** |
+| <kbd>Ctrl</kbd> + <kbd>X</kbd> / <kbd>⌘</kbd> + <kbd>X</kbd> | Cut selected object(s) | <kbd>L</kbd> | Switch to **Line** tool |
+| <kbd>Ctrl</kbd> + <kbd>V</kbd> / <kbd>⌘</kbd> + <kbd>V</kbd> | Paste copied object(s) | <kbd>F</kbd> | Toggle **Fullscreen** |
+| <kbd>←</kbd> / <kbd>→</kbd> | Previous / Next slide | <kbd>Esc</kbd> | Close sidebar / Exit Draw Over Image |
 
 ---
 
-## 🛠️ Getting Started
+## 🚀 Getting Started
 
-### Method 1: Direct Browser Launch (Zero Installation)
-Because INFI-BOARD is built entirely on native web standards:
-1. Clone or extract this repository.
-2. Double-click `index.html` to open it in **Google Chrome**, **Microsoft Edge**, **Brave**, or any modern browser.
+Because INFI-BOARD is built with zero bundlers or build steps, you can launch it in seconds:
 
-### Method 2: Local HTTP Server (Recommended for PWA & Service Workers)
-For full Service Worker caching and PWA installation:
+### Option 1 — Local HTTP Server *(Recommended for PWA & Service Worker)*
+
 ```bash
-# Using Python 3:
+# Using Python 3
 python3 -m http.server 8080
 
-# Or using Node.js http-server:
+# Or using Node.js
 npx http-server -p 8080
 ```
-Then navigate to `http://localhost:8080` in your browser and click **Install App** from the top prompt.
+
+Open **`http://localhost:8080`** in **Chrome**, **Edge**, or **Brave**, then click **Install App** to run INFI-BOARD as a standalone desktop/tablet smart-board app.
+
+### Option 2 — Direct Browser Launch
+Simply open `index.html` directly in any modern browser to start drawing, importing PDFs, and presenting immediately.
 
 ---
 
-## 🔒 Privacy & Offline Assurance
+## 🔒 Privacy & Local-First Design
 
-* **100% Local Processing**: All annotations, drawings, and imported PDFs reside entirely within your local browser's memory and IndexedDB/LocalStorage.
-* **No Telemetry / No Tracking**: Zero analytics trackers or third-party cookies.
-* **Classroom Session Resilience**: Auto-saves session state locally so work is never lost if the browser or interactive board restarts.
+* **💾 Local Session Storage**: Drawings, slides, and imported PDFs stay inside your browser's local memory and `localStorage` by default.
+* **🚫 Zero Analytics Trackers**: No third-party ad trackers or hidden telemetry.
+* **🌐 Optional Cloud Sync**: `env.js` provides optional configuration hooks if you choose to enable INFI-CLOUD or AI integrations.
 
 ---
 
-## 📄 License
+<div align="center">
 
-Developed by **INFI-VERSE**. All rights reserved.
+**Designed & Created by SOHAM**  
+*A product of **INFI-VERSE***
+
+<img src="https://img.shields.io/badge/Made_with-%E2%9D%A4%EF%B8%8F_for_Educators-EC4899?style=for-the-badge" alt="Made for Educators" />
+
+</div>

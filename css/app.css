@@ -8,6 +8,12 @@
   display: none !important;
 }
 
+#classroomOnboarding:empty ~ .app,
+#classroomOnboarding.co-hidden ~ .app,
+#classroomOnboarding.hidden ~ .app {
+  display: flex !important;
+}
+
 /* ==============================
    Class Opening Splash
    ============================== */
@@ -1073,12 +1079,16 @@ canvas {
   position: absolute;
   inset: 0;
   z-index: 1;
+  /* Paper backdrop must survive a blank/partial canvas bitmap, otherwise a
+     compositor glitch on mobile GPUs shows the black page behind it. */
+  background-color: #ffffff !important;
 }
 #strokesBaseCanvas {
   position: absolute;
   inset: 0;
   z-index: 2;
   pointer-events: none;
+  background: transparent !important;
 }
 #drawCanvas {
   position: absolute;
@@ -1086,6 +1096,7 @@ canvas {
   z-index: 3;
   touch-action: none;
   cursor: crosshair;
+  background: transparent !important;
 }
 
 /* Live video/audio overlays sit on top of committed ink but stay inert
@@ -2078,20 +2089,20 @@ body.fullscreen-active #sidebarToggleTop,
   position: fixed;
   z-index: 2147482500 !important;
   display: flex !important;
+  flex-direction: row !important;
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
   align-items: center;
-  gap: 6px;
-  padding: 6px 8px;
-  border-radius: 14px;
-  background: #0f172a;
+  justify-content: center;
+  gap: 6px !important;
+  padding: 5px 8px !important;
+  border-radius: 14px !important;
+  background: #1e222d !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
-  box-shadow:
-    0 12px 32px rgba(0, 0, 0, 0.65),
-    0 0 14px rgba(56, 189, 248, 0.18);
-  border: 1.5px solid rgba(56, 189, 248, 0.35);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.65) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.16) !important;
   transform: none !important;
   overflow: visible !important;
   transition:
@@ -2099,8 +2110,11 @@ body.fullscreen-active #sidebarToggleTop,
     top 0.18s cubic-bezier(0.2, 0, 0.2, 1),
     opacity 0.15s ease,
     visibility 0.15s ease;
-  width: auto;
-  height: auto;
+  width: auto !important;
+  max-width: calc(100vw - 24px) !important;
+  height: 46px !important;
+  min-height: 46px !important;
+  max-height: 46px !important;
   flex-wrap: nowrap;
 }
 
@@ -2127,10 +2141,11 @@ body.fullscreen-active #sidebarToggleTop,
 }
 
 .editor-divider {
-  width: 1px;
-  height: 24px;
-  background: rgba(255, 255, 255, 0.12);
-  margin: 0 4px;
+  width: 1px !important;
+  min-width: 1px !important;
+  height: 24px !important;
+  background: rgba(255, 255, 255, 0.16) !important;
+  margin: 0 4px !important;
 }
 
 .editor-icon-btn {
@@ -2205,10 +2220,9 @@ body.fullscreen-active #sidebarToggleTop,
   margin-right: 4px;
 }
 
-/* Compact Popovers — anchored beside the clicked toolbar icon.
-       JS positions these with fixed left/top so they can sit next to the
-       vertical white editor pill regardless of where the object is. Fully
-       opaque dark slate card + border + shadow so it never looks transparent. */
+/* Compact Popovers — anchored above or below the horizontal editor toolbar.
+       JS positions these with fixed left/top so they can sit cleanly above or below the
+       Note 5 horizontal pill. Fully opaque dark card + border + shadow. */
 .editor-popover {
   position: fixed;
   left: 0;
@@ -2222,12 +2236,12 @@ body.fullscreen-active #sidebarToggleTop,
   flex-direction: column;
   gap: 12px;
   min-width: max-content;
-  background-color: #0f172a !important;
+  background-color: #1e222d !important;
   background-image: none !important;
-  border: 1px solid rgba(148, 163, 184, 0.42);
+  border: 1.5px solid rgba(255, 255, 255, 0.16) !important;
   border-radius: 14px;
   padding: 14px;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.65);
   transform: none !important;
   transition:
     opacity 140ms ease,
@@ -2244,28 +2258,39 @@ body.fullscreen-active #sidebarToggleTop,
     opacity 140ms ease;
 }
 
-/* Side pointer aimed at the clicked icon. Default: the card sits to the
-       right of the vertical editor pill, so the arrow is on the popover's left
-       edge pointing back at the icon. --arrow-y is set by JS (px from top). */
 .editor-popover::after {
   content: "";
   position: absolute;
-  top: var(--arrow-y, 50%);
-  left: -10px;
-  transform: translateY(-50%);
   width: 0;
   height: 0;
-  border-top: 10px solid transparent;
-  border-bottom: 10px solid transparent;
-  border-right: 11px solid #0f172a;
+  pointer-events: none;
 }
 
-/* Flipped: card sits to the left of the pill, arrow on the right edge. */
-.editor-popover.flip-left::after {
-  left: auto;
-  right: -10px;
-  border-right: 0;
-  border-left: 11px solid #0f172a;
+/* Flipped-up (default above horizontal bar): arrow at bottom edge pointing down */
+.editor-popover.flip-up::after,
+.editor-popover:not(.flip-down)::after {
+  bottom: -8px;
+  top: auto;
+  left: var(--arrow-x, 50%);
+  right: auto;
+  transform: translateX(-50%);
+  border-left: 8px solid transparent;
+  border-right: 8px solid transparent;
+  border-top: 8px solid #1e222d;
+  border-bottom: 0;
+}
+
+/* Flipped-down (below horizontal bar): arrow at top edge pointing up */
+.editor-popover.flip-down::after {
+  top: -8px;
+  bottom: auto;
+  left: var(--arrow-x, 50%);
+  right: auto;
+  transform: translateX(-50%);
+  border-left: 8px solid transparent;
+  border-right: 8px solid transparent;
+  border-bottom: 8px solid #1e222d;
+  border-top: 0;
 }
 
 .editor-popover-title {
@@ -2938,177 +2963,6 @@ body.fullscreen-active #sidebarToggleTop,
 }
 
 /* ============================================
-       AI Quiz Generator Modal & Styles
-       ============================================ */
-.ai-quiz-modal {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(0, 0, 0, 0.7);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-  z-index: 2600;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0;
-  pointer-events: none;
-  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
-}
-.ai-quiz-modal.open {
-  opacity: 1;
-  pointer-events: auto;
-}
-.ai-quiz-box {
-  width: min(500px, 94vw);
-  background: #0f131d;
-  border: 1px solid rgba(168, 85, 247, 0.4);
-  border-radius: 20px;
-  box-shadow:
-    0 24px 70px rgba(0, 0, 0, 0.85),
-    0 0 35px rgba(168, 85, 247, 0.2);
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-}
-.ai-quiz-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 12px 18px;
-  background: linear-gradient(135deg, #1a162b, #120f20);
-  border-bottom: 1px solid rgba(168, 85, 247, 0.25);
-}
-.ai-quiz-close {
-  background: transparent;
-  border: none;
-  color: #94a3b8;
-  font-size: 22px;
-  cursor: pointer;
-  line-height: 1;
-  padding: 2px 6px;
-  border-radius: 6px;
-  transition: all 0.15s;
-}
-.ai-quiz-close:hover {
-  background: #ef4444;
-  color: #fff;
-}
-.ai-quiz-body {
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  color: #e2e8f0;
-  font-size: 13px;
-}
-.ai-quiz-tabs {
-  display: flex;
-  gap: 8px;
-  background: #090c14;
-  padding: 4px;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-}
-.ai-quiz-tab {
-  flex: 1;
-  padding: 7px;
-  border-radius: 8px;
-  border: none;
-  background: transparent;
-  color: #94a3b8;
-  font-weight: 700;
-  font-size: 12px;
-  cursor: pointer;
-  transition: all 0.15s;
-}
-.ai-quiz-tab.active {
-  background: rgba(168, 85, 247, 0.25);
-  color: #f3e8ff;
-  border: 1px solid rgba(168, 85, 247, 0.4);
-}
-.ai-quiz-sec {
-  display: none;
-  flex-direction: column;
-  gap: 6px;
-}
-.ai-quiz-sec.active {
-  display: flex;
-}
-.ai-quiz-sec label {
-  font-size: 11.5px;
-  font-weight: 700;
-  color: #cbd5e1;
-  text-transform: uppercase;
-  letter-spacing: 0.4px;
-}
-.ai-quiz-sec input[type="text"] {
-  width: 100%;
-  background: #090c14;
-  border: 1px solid rgba(168, 85, 247, 0.3);
-  border-radius: 10px;
-  padding: 9px 12px;
-  color: #fff;
-  font-size: 13px;
-  outline: none;
-  box-sizing: border-box;
-}
-.ai-quiz-dropzone {
-  border: 2px dashed rgba(168, 85, 247, 0.4);
-  background: rgba(168, 85, 247, 0.05);
-  border-radius: 12px;
-  padding: 18px;
-  text-align: center;
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  transition: all 0.15s;
-}
-.ai-quiz-dropzone:hover {
-  background: rgba(168, 85, 247, 0.12);
-  border-color: #c084fc;
-}
-.ai-quiz-opts {
-  display: flex;
-  gap: 10px;
-}
-.ai-quiz-opts > div {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.ai-quiz-opts select {
-  background: #090c14;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: 8px;
-  padding: 7px 10px;
-  color: #cbd5e1;
-  font-size: 12px;
-  outline: none;
-}
-.ai-quiz-gen-btn {
-  background: linear-gradient(135deg, #a855f7, #7e22ce);
-  border: none;
-  color: #fff;
-  padding: 10px;
-  border-radius: 10px;
-  font-size: 13px;
-  font-weight: 800;
-  cursor: pointer;
-  box-shadow: 0 4px 16px rgba(168, 85, 247, 0.4);
-  transition: all 0.15s;
-}
-.ai-quiz-gen-btn:hover {
-  filter: brightness(1.15);
-  transform: translateY(-1px);
-}
-
-/* ============================================
        PERFORMANCE: GPU acceleration & compositing hints
        ============================================ */
 canvas,
@@ -3126,7 +2980,6 @@ canvas,
        .object-editor is deliberately excluded: `contain: layout` makes it the
        containing block for position:fixed descendants, which pushed every
        .editor-popover off-screen instead of beside its anchor button. */
-#pollPanel,
 .drawPopover,
 .shapePopover,
 .eraserPopover,
@@ -3141,8 +2994,7 @@ canvas,
 }
 
 /* PERF: content-visibility for off-screen panels (avoids layout/paint cost) */
-#historyPanel,
-#aiQuizModal {
+#historyPanel {
   content-visibility: auto;
   contain-intrinsic-size: 0 500px;
 }
@@ -3283,7 +3135,6 @@ body {
     background: rgba(7, 7, 14, 0.98) !important;
   }
 
-  #pollPanel,
   .drawPopover,
   .shapePopover,
   .eraserPopover,
@@ -3319,9 +3170,7 @@ body {
 #sidebarCloseBtn,
 #aiCloseSidebarBtn,
 #chromeCloseWin,
-#historyCloseBtn,
-#aiQuizCloseBtn,
-#pollPanelClose {
+#historyCloseBtn {
   cursor: pointer !important;
   pointer-events: auto !important;
   z-index: 100 !important;
@@ -3420,9 +3269,7 @@ body {
 .right-sidebar.pw-sidebar,
 .ai-right-sidebar,
 .chrome-browser-widget,
-.ai-quiz-modal .ai-quiz-box,
 #historyPanel,
-#pollPanel,
 .app-dialog-card {
   background:
     linear-gradient(
@@ -5137,7 +4984,6 @@ body.fullscreen-active .bottom-docks .left-pill::-webkit-scrollbar {
 }
 
 .pw-sidebar .thumb-tools #exportBtn,
-.pw-sidebar .thumb-tools #pngBtn,
 .pw-sidebar .thumb-tools #fitScreenBtn,
 .pw-sidebar .thumb-tools #fitWidthBtn {
   min-width: 108px;
@@ -6170,507 +6016,6 @@ body.perf-mode .pw-sidebar .thumb-card.pw-thumb-card.active {
 }
 
 /* ============================================
-   QUICK POLL WIDGET v2 — compact, no text inputs
-   ============================================ */
-#pollBtn {
-  position: relative;
-}
-#pollBtn .poll-badge-dot {
-  position: absolute;
-  top: 3px;
-  right: 3px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #22c55e;
-  box-shadow: 0 0 6px #22c55e;
-  display: none;
-}
-#pollBtn.poll-active .poll-badge-dot {
-  display: block;
-}
-
-/* Panel */
-#pollPanel {
-  position: fixed;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%) scale(0.92);
-  width: min(370px, calc(100vw - 28px));
-  max-height: min(92vh, 600px);
-  overflow-y: auto;
-  z-index: 700;
-  border-radius: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background:
-    linear-gradient(
-      180deg,
-      rgba(255, 255, 255, 0.13),
-      rgba(255, 255, 255, 0.04)
-    ),
-    rgba(8, 12, 22, 0.94);
-  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  opacity: 0;
-  pointer-events: none;
-  transition:
-    opacity 0.18s ease,
-    transform 0.18s ease;
-}
-#pollPanel.open {
-  opacity: 1;
-  pointer-events: auto;
-  transform: translate(-50%, -50%) scale(1);
-}
-#pollPanel::-webkit-scrollbar {
-  width: 4px;
-}
-#pollPanel::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.15);
-  border-radius: 4px;
-}
-
-.poll-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 12px 14px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-}
-.poll-head strong {
-  font-size: 14px;
-  font-weight: 900;
-  color: #f0f4ff;
-}
-.poll-head-close {
-  width: 30px;
-  height: 30px;
-  display: grid;
-  place-items: center;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.1);
-  border: none;
-  color: #94a3b8;
-  cursor: pointer;
-  transition: background 0.15s;
-}
-.poll-head-close:hover {
-  background: rgba(239, 68, 68, 0.3);
-  color: #fca5a5;
-}
-
-.poll-body {
-  padding: 12px 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-/* Timer buttons row */
-.poll-timer-btns {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-.poll-timer-btn {
-  flex: 1;
-  min-width: 52px;
-  height: 38px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.06);
-  color: #cbd5e1;
-  font-size: 13px;
-  font-weight: 800;
-  cursor: pointer;
-  transition:
-    background 0.12s,
-    border-color 0.12s,
-    transform 0.1s;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.poll-timer-btn:hover {
-  background: rgba(56, 189, 248, 0.15);
-  border-color: rgba(56, 189, 248, 0.35);
-}
-.poll-timer-btn:active {
-  transform: scale(0.95);
-}
-.poll-timer-btn.active {
-  background: linear-gradient(
-    135deg,
-    rgba(56, 189, 248, 0.9),
-    rgba(37, 99, 235, 0.85)
-  );
-  color: #fff;
-  border-color: transparent;
-  box-shadow: 0 0 16px rgba(56, 189, 248, 0.35);
-}
-
-/* Timer display */
-.poll-timer-display {
-  text-align: center;
-  padding: 6px 0;
-  display: none;
-}
-.poll-timer-display.visible {
-  display: block;
-}
-.poll-timer-value {
-  font-size: 36px;
-  font-weight: 900;
-  color: #38bdf8;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.04em;
-}
-.poll-timer-label {
-  font-size: 10px;
-  font-weight: 700;
-  color: #64748b;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  margin-top: 2px;
-}
-.poll-timer-display.poll-timer-warn .poll-timer-value {
-  color: #f59e0b;
-}
-.poll-timer-display.poll-timer-danger .poll-timer-value {
-  color: #ef4444;
-}
-
-/* Voting */
-.poll-voting {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.poll-vote-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 10px;
-  border-radius: 11px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-}
-.poll-vote-row .poll-vote-label {
-  width: 32px;
-  height: 32px;
-  border-radius: 9px;
-  display: grid;
-  place-items: center;
-  font-size: 14px;
-  font-weight: 900;
-  color: #fff;
-  flex-shrink: 0;
-}
-.poll-vote-row[data-vote="A"] .poll-vote-label {
-  background: #3b82f6;
-}
-.poll-vote-row[data-vote="B"] .poll-vote-label {
-  background: #a855f7;
-}
-.poll-vote-row[data-vote="C"] .poll-vote-label {
-  background: #f59e0b;
-}
-.poll-vote-row[data-vote="D"] .poll-vote-label {
-  background: #ef4444;
-}
-.poll-vote-count {
-  flex: 1;
-  font-size: 18px;
-  font-weight: 900;
-  color: #f0f4ff;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-.poll-vote-btn {
-  width: 36px;
-  height: 36px;
-  border: none;
-  border-radius: 10px;
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  font-size: 20px;
-  font-weight: 900;
-  transition: background 0.12s;
-}
-.poll-vote-plus {
-  background: rgba(34, 197, 94, 0.2);
-  color: #4ade80;
-}
-.poll-vote-plus:hover {
-  background: rgba(34, 197, 94, 0.35);
-}
-.poll-vote-minus {
-  background: rgba(239, 68, 68, 0.15);
-  color: #f87171;
-}
-.poll-vote-minus:hover {
-  background: rgba(239, 68, 68, 0.3);
-}
-.poll-vote-btn:disabled {
-  opacity: 0.3;
-  cursor: not-allowed;
-}
-
-.poll-total {
-  text-align: center;
-  font-size: 12px;
-  font-weight: 700;
-  color: #64748b;
-  padding: 4px 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
-}
-.poll-total span {
-  color: #f0f4ff;
-  font-size: 15px;
-}
-
-/* Action row */
-.poll-actions {
-  display: flex;
-  gap: 6px;
-}
-.poll-actions button {
-  flex: 1;
-  height: 36px;
-  border: none;
-  border-radius: 10px;
-  font-size: 12px;
-  font-weight: 800;
-  cursor: pointer;
-  transition:
-    transform 0.1s,
-    opacity 0.15s;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-}
-.poll-actions button:active {
-  transform: scale(0.96);
-}
-.poll-actions button:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-  transform: none;
-}
-.poll-btn-end {
-  background: linear-gradient(135deg, #ef4444, #dc2626);
-  color: #fff;
-}
-.poll-btn-reset {
-  background: rgba(255, 255, 255, 0.1);
-  color: #cbd5e1;
-}
-.poll-btn-reset:hover {
-  background: rgba(255, 255, 255, 0.18);
-}
-
-/* Results */
-.poll-results {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-.poll-result-bar-wrap {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-.poll-result-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 12px;
-  font-weight: 700;
-}
-.poll-result-header .poll-result-opt {
-  color: #e2e8f0;
-}
-.poll-result-header .poll-result-pct {
-  color: #94a3b8;
-  font-variant-numeric: tabular-nums;
-}
-.poll-result-track {
-  height: 20px;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.06);
-  overflow: hidden;
-}
-.poll-result-fill {
-  height: 100%;
-  border-radius: 6px;
-  min-width: 0;
-  transition: width 0.4s ease;
-}
-.poll-result-bar-wrap[data-res="A"] .poll-result-fill {
-  background: linear-gradient(90deg, #3b82f6, #60a5fa);
-}
-.poll-result-bar-wrap[data-res="B"] .poll-result-fill {
-  background: linear-gradient(90deg, #a855f7, #c084fc);
-}
-.poll-result-bar-wrap[data-res="C"] .poll-result-fill {
-  background: linear-gradient(90deg, #f59e0b, #fbbf24);
-}
-.poll-result-bar-wrap[data-res="D"] .poll-result-fill {
-  background: linear-gradient(90deg, #ef4444, #f87171);
-}
-.poll-result-bar-wrap.poll-winner .poll-result-track {
-  box-shadow: 0 0 12px rgba(56, 189, 248, 0.3);
-  border: 1px solid rgba(56, 189, 248, 0.3);
-}
-.poll-result-bar-wrap.poll-winner .poll-result-opt {
-  color: #38bdf8;
-}
-
-.poll-toggle-results {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 34px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.06);
-  color: #94a3b8;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: background 0.15s;
-}
-.poll-toggle-results:hover {
-  background: rgba(255, 255, 255, 0.12);
-  color: #e2e8f0;
-}
-
-.poll-pin-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
-}
-.poll-pin-row label {
-  font-size: 12px;
-  font-weight: 700;
-  color: #94a3b8;
-  cursor: pointer;
-}
-.poll-pin-row input[type="checkbox"] {
-  width: 16px;
-  height: 16px;
-  accent-color: #38bdf8;
-  cursor: pointer;
-}
-
-.poll-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 10px;
-  border-radius: 8px;
-  font-size: 10px;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
-.poll-status-ready {
-  background: rgba(100, 116, 139, 0.2);
-  color: #94a3b8;
-}
-.poll-status-active {
-  background: rgba(34, 197, 94, 0.2);
-  color: #4ade80;
-}
-.poll-status-ended {
-  background: rgba(239, 68, 68, 0.2);
-  color: #f87171;
-}
-
-#pollBackdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 699;
-  background: rgba(0, 0, 0, 0.35);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.2s;
-}
-#pollBackdrop.open {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-/* Pinned card */
-#pollPinnedCard {
-  position: fixed;
-  top: 80px;
-  right: 20px;
-  width: min(280px, calc(100vw - 24px));
-  z-index: 62;
-  border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background:
-    linear-gradient(
-      180deg,
-      rgba(255, 255, 255, 0.12),
-      rgba(255, 255, 255, 0.04)
-    ),
-    rgba(8, 12, 22, 0.92);
-  box-shadow: 0 16px 50px rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  display: none;
-  overflow: hidden;
-}
-#pollPinnedCard.visible {
-  display: block;
-}
-.pinned-poll-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 12px;
-  cursor: grab;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-}
-.pinned-poll-head strong {
-  font-size: 12px;
-  font-weight: 900;
-  color: #f0f4ff;
-}
-.pinned-poll-timer {
-  font-size: 18px;
-  font-weight: 900;
-  color: #38bdf8;
-  font-variant-numeric: tabular-nums;
-}
-.pinned-poll-body {
-  padding: 10px 12px;
-}
-
-body.perf-mode #pollPanel,
-body.perf-mode #pollPinnedCard {
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5) !important;
-  background: rgba(10, 14, 22, 0.97) !important;
-}
-body.perf-mode #pollPanel *,
-body.perf-mode #pollPinnedCard * {
-  transition-duration: 0.05s !important;
-}
-body.perf-mode .poll-result-fill {
-  transition-duration: 0.1s !important;
-}
-
-/* ============================================
    PREMIUM UI/UX, TRANSITIONS & MICRO-ANIMATIONS
    ============================================ */
 
@@ -6968,12 +6313,6 @@ body.perf-mode .app.fullscreen-active .topbar {
 #sidebarToggleTop,
 .sidebar-toggle,
 .pw-sidebar-handle {
-  display: none !important;
-}
-
-#pollPanel,
-#pollBackdrop,
-#pollPinnedCard {
   display: none !important;
 }
 
