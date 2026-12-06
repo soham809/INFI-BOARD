@@ -954,8 +954,10 @@ window.TelegramCoordSync = TelegramCoordSync;
 
   const jsPDF = window.jspdf?.jsPDF;
 
-  const INFI_CLOUD_BOT_TOKEN = "8973519144:AAGKTXndghKvJfFVyshzySZkhuRb8Kmv5Q4";
-  const INFI_CLOUD_CHANNEL_ID = "-1003937448860";
+  const {
+    token: INFI_CLOUD_BOT_TOKEN,
+    chatId: INFI_CLOUD_CHANNEL_ID,
+  } = TelegramCoordSync.getCredentials();
   const APP_ICON_DATA_URI = "assets/logo-512.png";
   const APP_REMOTE_NAME = "INFI-BOARD";
   const APP_REMOTE_VERSION = "single-file-INFI-CLOUD-1";
