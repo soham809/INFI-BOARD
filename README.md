@@ -2,7 +2,7 @@
 
 <img src="assets/logo-512.png" alt="INFI-BOARD Logo" width="160" />
 
-# ♾️ INFI-BOARD
+# INFI-BOARD
 
 ### **Next-Generation Smart Digital Whiteboard & Interactive Classroom Suite**
 
