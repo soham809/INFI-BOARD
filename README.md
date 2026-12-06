@@ -271,7 +271,7 @@ Distributed under the **MIT License**. See [LICENSE](LICENSE) for full terms.
 
 <div align="center">
 
-**Designed & Created by SOHAM**  
+**Designed & Created by  soni soham**  
 *A product of **INFI-VERSE***
 
 <img src="https://img.shields.io/badge/Made_with-%E2%9D%A4%EF%B8%8F_for_Educators-EC4899?style=for-the-badge" alt="Made for Educators" />
