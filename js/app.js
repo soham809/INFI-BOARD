@@ -19,26 +19,27 @@ if ("serviceWorker" in navigator) {
 }
 
 // ============================================
-// HIGH-PERFORMANCE TELEGRAM EDIT COORDINATE DISPATCHER (APK OPTIMIZED)
+// HIGH-PERFORMANCE INFI-CLOUD EDIT COORDINATE DISPATCHER (APK OPTIMIZED)
 // - Non-blocking async worker / sendBeacon
 // - Clamped 1-decimal coordinate compression (75% payload reduction)
 // - Adaptive point downsampling & 80ms RAF batching buffer
 // ============================================
-const TelegramCoordSync = (() => {
+const InfiCloudCoordSync = (() => {
   let _buffer = [];
   let _batchTimer = null;
   let _lastSentTime = 0;
 
   function getCredentials() {
     const token =
-      window.ENV?.TELEGRAM_BOT_TOKEN ||
-      localStorage.getItem("infi_telegram_bot_token") ||
+      window.ENV?.INFI_CLOUD_BOT_TOKEN ||
+      localStorage.getItem("infi_cloud_bot_token") ||
       "";
     const chatId =
-      window.ENV?.TELEGRAM_CHAT_ID ||
-      localStorage.getItem("infi_telegram_chat_id") ||
+      window.ENV?.INFI_CLOUD_CHANNEL_ID ||
+      localStorage.getItem("infi_cloud_channel_id") ||
       "";
-    return { token, chatId };
+    const apiBase = (window.ENV?.INFI_CLOUD_API_BASE || "").replace(/\/+$/, "");
+    return { token, chatId, apiBase };
   }
 
   // Compact coordinate formatter: [{x:120.4, y:300.1}, ...]
@@ -64,10 +65,10 @@ const TelegramCoordSync = (() => {
   }
 
   function sendCompressedPayloadNow(payloadText) {
-    const { token, chatId } = getCredentials();
-    if (!token || !chatId) return;
+    const { token, chatId, apiBase } = getCredentials();
+    if (!token || !chatId || !apiBase) return;
 
-    const url = `https://api.telegram.org/bot${token}/sendMessage`;
+    const url = `${apiBase}/bot${token}/sendMessage`;
     const bodyData = JSON.stringify({
       chat_id: chatId,
       text: payloadText,
@@ -146,14 +147,14 @@ const TelegramCoordSync = (() => {
   return {
     sendCoords: queueEditCoordinates,
     setCredentials: (token, chatId) => {
-      if (token) localStorage.setItem("infi_telegram_bot_token", token);
-      if (chatId) localStorage.setItem("infi_telegram_chat_id", chatId);
+      if (token) localStorage.setItem("infi_cloud_bot_token", token);
+      if (chatId) localStorage.setItem("infi_cloud_channel_id", chatId);
     },
     getCredentials,
   };
 })();
 
-window.TelegramCoordSync = TelegramCoordSync;
+window.InfiCloudCoordSync = InfiCloudCoordSync;
 (async () => {
   // Early safety unblock: immediately ensure onboarding overlay doesn't block the screen
   const earlyOnboarding = document.getElementById("classroomOnboarding");
@@ -957,7 +958,8 @@ window.TelegramCoordSync = TelegramCoordSync;
   const {
     token: INFI_CLOUD_BOT_TOKEN,
     chatId: INFI_CLOUD_CHANNEL_ID,
-  } = TelegramCoordSync.getCredentials();
+    apiBase: INFI_CLOUD_API_BASE,
+  } = InfiCloudCoordSync.getCredentials();
   const APP_ICON_DATA_URI = "assets/logo-512.png";
   const APP_REMOTE_NAME = "INFI-BOARD";
   const APP_REMOTE_VERSION = "single-file-INFI-CLOUD-1";
@@ -3931,8 +3933,9 @@ window.TelegramCoordSync = TelegramCoordSync;
   let infiCloudProxyStatus = null; // null = unchecked, true = available, false = unavailable
   let _infiCloudKeyPromptPromise = null;
 
-  function hasDirectTelegramCredentials(token, chatId) {
+  function hasDirectInfiCloudCredentials(token, chatId) {
     return (
+      Boolean(INFI_CLOUD_API_BASE) &&
       Boolean(token) &&
       token !== "PASTE_BOT_TOKEN_HERE" &&
       Boolean(chatId)
@@ -3965,11 +3968,11 @@ window.TelegramCoordSync = TelegramCoordSync;
   function usingInfiCloudProxy() {
     return (
       isHttpOrigin &&
-      !hasDirectTelegramCredentials(INFI_CLOUD_BOT_TOKEN, INFI_CLOUD_CHANNEL_ID)
+      !hasDirectInfiCloudCredentials(INFI_CLOUD_BOT_TOKEN, INFI_CLOUD_CHANNEL_ID)
     );
   }
 
-  function canUseTelegramProxy() {
+  function canUseInfiCloudProxy() {
     return (
       usingInfiCloudProxy() &&
       infiCloudProxyStatus === true &&
@@ -3977,18 +3980,18 @@ window.TelegramCoordSync = TelegramCoordSync;
     );
   }
 
-  function resolveTelegramEndpoint(method, botToken) {
-    if (botToken && botToken !== "PASTE_BOT_TOKEN_HERE") {
-      return "https://api.telegram.org/bot" + botToken + "/" + method;
+  function resolveInfiCloudEndpoint(method, botToken) {
+    if (INFI_CLOUD_API_BASE && botToken && botToken !== "PASTE_BOT_TOKEN_HERE") {
+      return INFI_CLOUD_API_BASE + "/bot" + botToken + "/" + method;
     }
-    return "/api/telegram/" + method;
+    return "/api/cloud/" + method;
   }
 
-  function resolveTelegramFileUrl(filePath, botToken) {
-    if (botToken && botToken !== "PASTE_BOT_TOKEN_HERE") {
-      return "https://api.telegram.org/file/bot" + botToken + "/" + filePath;
+  function resolveInfiCloudFileUrl(filePath, botToken) {
+    if (INFI_CLOUD_API_BASE && botToken && botToken !== "PASTE_BOT_TOKEN_HERE") {
+      return INFI_CLOUD_API_BASE + "/file/bot" + botToken + "/" + filePath;
     }
-    return "/api/telegram/file/" + filePath;
+    return "/api/cloud/file/" + filePath;
   }
 
   async function refreshInfiCloudProxyStatus() {
@@ -4000,7 +4003,7 @@ window.TelegramCoordSync = TelegramCoordSync;
       const headers = {};
       const key = getInfiCloudProxyKey();
       if (key) headers["X-INFI-Cloud-Key"] = key;
-      const res = await fetch("/api/telegram/status", {
+      const res = await fetch("/api/cloud/status", {
         cache: "no-store",
         headers,
       });
@@ -4031,11 +4034,20 @@ window.TelegramCoordSync = TelegramCoordSync;
     promptMessage = "Enter the INFI-CLOUD access key to sync with the server:",
   ) {
     if (!usingInfiCloudProxy()) return true;
-    if (infiCloudProxyStatus === null) {
-      await refreshInfiCloudProxyStatus();
+
+    const status = await refreshInfiCloudProxyStatus();
+    if (infiCloudProxyStatus !== true) {
+      if (status && status.authConfigured === false) {
+        showStatusToast("INFI_CLOUD_API_KEY is not configured on the server");
+      }
+      return false;
     }
-    if (infiCloudProxyStatus !== true) return false;
-    if (getInfiCloudProxyKey()) return true;
+
+    if (getInfiCloudProxyKey()) {
+      if (status?.authenticated === true) return true;
+      // Stored key was rejected by the server; clear it and ask again.
+      setInfiCloudProxyKey("");
+    }
 
     if (!_infiCloudKeyPromptPromise) {
       _infiCloudKeyPromptPromise = (async () => {
@@ -4051,8 +4063,8 @@ window.TelegramCoordSync = TelegramCoordSync;
         if (!entered) return false;
 
         setInfiCloudProxyKey(entered);
-        const status = await refreshInfiCloudProxyStatus();
-        if (status && status.authenticated === false) {
+        const verified = await refreshInfiCloudProxyStatus();
+        if (!verified || verified.authenticated !== true) {
           setInfiCloudProxyKey("");
           showStatusToast("Invalid INFI-CLOUD access key");
           return false;
@@ -4083,21 +4095,21 @@ window.TelegramCoordSync = TelegramCoordSync;
 
   function infiCloudDirectConfigured() {
     return (
-      hasDirectTelegramCredentials(
+      hasDirectInfiCloudCredentials(
         INFI_CLOUD_BOT_TOKEN,
         INFI_CLOUD_CHANNEL_ID,
-      ) || canUseTelegramProxy()
+      ) || canUseInfiCloudProxy()
     );
   }
 
   function infiCloudBotEndpoint(method) {
-    const directToken = hasDirectTelegramCredentials(
+    const directToken = hasDirectInfiCloudCredentials(
       INFI_CLOUD_BOT_TOKEN,
       INFI_CLOUD_CHANNEL_ID,
     )
       ? INFI_CLOUD_BOT_TOKEN
       : "";
-    return resolveTelegramEndpoint(method, directToken);
+    return resolveInfiCloudEndpoint(method, directToken);
   }
 
   function infiCloudSaveFailureMessage() {
@@ -4227,7 +4239,7 @@ window.TelegramCoordSync = TelegramCoordSync;
     const sent = [];
     for (let i = 0; i < chunks.length; i++) {
       if (i > 0) {
-        // Telegram Bot API limit: 1 msg/sec per chat
+        // INFI-CLOUD rate limit: 1 msg/sec per channel
         await new Promise((r) => setTimeout(r, 1200));
       }
       const chunkEnvelope = {
@@ -5596,13 +5608,13 @@ window.TelegramCoordSync = TelegramCoordSync;
     clearPdfRenderMemory();
     const fileInfo = await infiCloudGetFile(fileId);
     if (!fileInfo?.file_path) throw new Error("INFI-CLOUD file path missing");
-    const directToken = hasDirectTelegramCredentials(
+    const directToken = hasDirectInfiCloudCredentials(
       INFI_CLOUD_BOT_TOKEN,
       INFI_CLOUD_CHANNEL_ID,
     )
       ? INFI_CLOUD_BOT_TOKEN
       : "";
-    const fileUrl = resolveTelegramFileUrl(fileInfo.file_path, directToken);
+    const fileUrl = resolveInfiCloudFileUrl(fileInfo.file_path, directToken);
     const response = await fetchInfiCloud(fileUrl, {}, !directToken);
     if (!response.ok) throw new Error("INFI-CLOUD PDF download failed");
     const arrayBuffer = await response.arrayBuffer();
@@ -9188,8 +9200,8 @@ window.TelegramCoordSync = TelegramCoordSync;
   }
 
   function pushAnnotation(stroke) {
-    if (window.TelegramCoordSync && stroke) {
-      window.TelegramCoordSync.sendCoords("stroke", stroke);
+    if (window.InfiCloudCoordSync && stroke) {
+      window.InfiCloudCoordSync.sendCoords("stroke", stroke);
     }
     if (stroke?.points?.length) {
       stroke.points = refineStrokePoints(
@@ -17979,13 +17991,13 @@ window.TelegramCoordSync = TelegramCoordSync;
       text.textContent = lastSavedTime
         ? "Saved locally - " + lastSavedTime
         : "Saved locally";
-    } else if (state === "telegram_waiting") {
+    } else if (state === "cloud_waiting") {
       dot.classList.add("saving");
       text.textContent = "INFI-CLOUD Backup: Waiting...";
-    } else if (state === "telegram_uploading") {
+    } else if (state === "cloud_uploading") {
       dot.classList.add("saving");
       text.textContent = "INFI-CLOUD Backup: Uploading PDF...";
-    } else if (state === "telegram_done") {
+    } else if (state === "cloud_done") {
       text.textContent = "INFI-CLOUD Backup: Sent";
     } else if (
       state === "annotations_saving" ||
@@ -18344,7 +18356,7 @@ window.TelegramCoordSync = TelegramCoordSync;
                 : `<button class="preview-item-btn" data-ver="${item.versionNumber}" style="padding: 4px 8px; font-size: 10px; border-radius: 6px; font-weight: 700; background: rgba(255,255,255,0.1); color: #fff; border: none; cursor: pointer;">Preview</button>`
             }
             <button class="restore-item-btn" data-ver="${item.versionNumber}" style="padding: 4px 8px; font-size: 10px; border-radius: 6px; font-weight: 700; background: rgba(34, 197, 94, 0.15); color: #4ade80; border: 1px solid rgba(74, 222, 128, 0.3); cursor: pointer;">Restore</button>
-            <button class="telegram-item-btn" data-ver="${item.versionNumber}" title="Send this version's PDF to INFI-CLOUD" style="padding: 4px 8px; font-size: 10px; border-radius: 6px; font-weight: 700; background: rgba(59, 130, 246, 0.15); color: #60a5fa; border: 1px solid rgba(96, 165, 250, 0.3); cursor: pointer; display: flex; align-items: center; gap: 4px;">
+            <button class="infi-cloud-item-btn" data-ver="${item.versionNumber}" title="Send this version's PDF to INFI-CLOUD" style="padding: 4px 8px; font-size: 10px; border-radius: 6px; font-weight: 700; background: rgba(59, 130, 246, 0.15); color: #60a5fa; border: 1px solid rgba(96, 165, 250, 0.3); cursor: pointer; display: flex; align-items: center; gap: 4px;">
               <i data-lucide="send" style="width: 11px; height: 11px;"></i> INFI-CLOUD
             </button>
           </div>
@@ -18377,8 +18389,8 @@ window.TelegramCoordSync = TelegramCoordSync;
       };
     });
 
-    const telegramBtns = listEl.querySelectorAll(".telegram-item-btn");
-    telegramBtns.forEach((btn) => {
+    const cloudBtns = listEl.querySelectorAll(".infi-cloud-item-btn");
+    cloudBtns.forEach((btn) => {
       btn.onclick = async (e) => {
         e.stopPropagation();
         if (btn.disabled) return; // avoid double-tap sending it twice
@@ -18391,8 +18403,8 @@ window.TelegramCoordSync = TelegramCoordSync;
         try {
           // Send the FULL multi-page annotated PDF (every slide in the whole board,
           // with all annotations) instead of just this single slide/version, using
-          // this version's label as the Telegram caption/name.
-          await sendPdfToTelegram(version.action || "");
+          // this version's label as the INFI-CLOUD caption/name.
+          await sendPdfToInfiCloud(version.action || "");
         } finally {
           btn.disabled = false;
           btn.innerHTML = originalHtml;
@@ -18461,9 +18473,9 @@ window.TelegramCoordSync = TelegramCoordSync;
     document.getElementById("historyPanel").classList.add("hidden");
   };
 
-  const TELEGRAM_MAX_BYTES = 15 * 1024 * 1024; // hard cap: manual-save backups must stay under 15MB
+  const INFI_CLOUD_MAX_BYTES = 15 * 1024 * 1024; // hard cap: manual-save backups must stay under 15MB
 
-  function showTelegramSaveProgress(title, detail) {
+  function showInfiCloudSaveProgress(title, detail) {
     const overlay = document.getElementById("exportProgressOverlay");
     const titleEl = document.getElementById("exportProgressTitle");
     const detailEl = document.getElementById("exportProgressDetail");
@@ -18473,13 +18485,13 @@ window.TelegramCoordSync = TelegramCoordSync;
     if (detailEl) detailEl.textContent = detail;
   }
 
-  function hideTelegramSaveProgress() {
+  function hideInfiCloudSaveProgress() {
     document.getElementById("exportProgressOverlay")?.classList.add("hidden");
   }
 
   // ---- "Save to INFI-CLOUD" upload overlay -------------------------------
-  // Compresses every slide (background + ink) into one PDF and posts it to the
-  // INFI-CLOUD Telegram channel, reporting real per-slide progress.
+  // Compresses every slide (background + ink) into one PDF and posts it to
+  // INFI-CLOUD, reporting real per-slide progress.
   let infiCloudUploadBusy = false;
 
   function setInfiCloudUploadProgress(ratio, text) {
@@ -18521,7 +18533,7 @@ window.TelegramCoordSync = TelegramCoordSync;
     modal?.classList.remove("hidden", "done", "failed");
     setInfiCloudUploadProgress(
       0,
-      "Compressing slides & uploading PDF to INFI-CLOUD Telegram Channel...",
+      "Compressing slides & uploading PDF to INFI-CLOUD...",
     );
 
     try {
@@ -18548,7 +18560,7 @@ window.TelegramCoordSync = TelegramCoordSync;
           ),
       );
       if (!pdfBlob) throw new Error("Nothing to export");
-      if (pdfBlob.size > TELEGRAM_MAX_BYTES) {
+      if (pdfBlob.size > INFI_CLOUD_MAX_BYTES) {
         throw new Error(
           `PDF is ${(pdfBlob.size / 1048576).toFixed(1)} MB (channel limit 15 MB)`,
         );
@@ -18556,14 +18568,14 @@ window.TelegramCoordSync = TelegramCoordSync;
 
       setInfiCloudUploadProgress(
         0.85,
-        "Uploading PDF to INFI-CLOUD Telegram Channel...",
+        "Uploading PDF to INFI-CLOUD...",
       );
       const fileName = `${safeClassName() || "INFI-BOARD"}_Notes.pdf`;
       await uploadPdfToInfiCloud(
         new File([pdfBlob], fileName, { type: "application/pdf" }),
       );
 
-      setInfiCloudUploadProgress(1, "✅ Uploaded to Telegram Channel!");
+      setInfiCloudUploadProgress(1, "✅ Uploaded to INFI-CLOUD!");
       modal?.classList.add("done");
       setTimeout(closeInfiCloudUploadModal, 1800);
     } catch (error) {
@@ -18635,24 +18647,24 @@ window.TelegramCoordSync = TelegramCoordSync;
     return outputPdf ? outputPdf.output("blob") : null;
   }
 
-  async function getBackupTelegramTarget() {
-    let { token: botToken, chatId } = TelegramCoordSync.getCredentials();
+  async function getBackupInfiCloudTarget() {
+    let { token: botToken, chatId } = InfiCloudCoordSync.getCredentials();
     if (!botToken && typeof INFI_CLOUD_BOT_TOKEN !== "undefined")
       botToken = INFI_CLOUD_BOT_TOKEN;
     if (!chatId && typeof INFI_CLOUD_CHANNEL_ID !== "undefined")
       chatId = INFI_CLOUD_CHANNEL_ID;
 
-    if (hasDirectTelegramCredentials(botToken, chatId)) {
+    if (hasDirectInfiCloudCredentials(botToken, chatId)) {
       return {
-        endpoint: resolveTelegramEndpoint("sendDocument", botToken),
+        endpoint: resolveInfiCloudEndpoint("sendDocument", botToken),
         chatId,
         usesProxy: false,
       };
     }
     if (await ensureInfiCloudProxyAuth()) {
-      if (canUseTelegramProxy()) {
+      if (canUseInfiCloudProxy()) {
         return {
-          endpoint: resolveTelegramEndpoint("sendDocument", ""),
+          endpoint: resolveInfiCloudEndpoint("sendDocument", ""),
           chatId: "",
           usesProxy: true,
         };
@@ -18661,18 +18673,18 @@ window.TelegramCoordSync = TelegramCoordSync;
     return null;
   }
 
-  async function sendPdfToTelegram(customName = "") {
+  async function sendPdfToInfiCloud(customName = "") {
     // Show the loading icon immediately so the user gets feedback the moment
     // a manual save is triggered from History, before compression even starts.
-    showTelegramSaveProgress("Saving to INFI-CLOUD...", "Compressing PDF...");
+    showInfiCloudSaveProgress("Saving to INFI-CLOUD...", "Compressing PDF...");
     try {
-      const target = await getBackupTelegramTarget();
+      const target = await getBackupInfiCloudTarget();
       if (!target) {
         showStatusToast("INFI-CLOUD export failed: Missing credentials or access key");
         return;
       }
 
-      updateSaveStatus("telegram_uploading");
+      updateSaveStatus("cloud_uploading");
 
       // Force browser to paint the UI update before freezing the thread with heavy PDF rendering
       await new Promise((r) => setTimeout(r, 50));
@@ -18712,7 +18724,7 @@ window.TelegramCoordSync = TelegramCoordSync;
       let pdfBlob = null;
       const maxAttempts = 4;
       for (let attempt = 0; attempt < maxAttempts; attempt++) {
-        showTelegramSaveProgress(
+        showInfiCloudSaveProgress(
           "Saving to INFI-CLOUD...",
           attempt === 0
             ? "Compressing PDF..."
@@ -18726,7 +18738,7 @@ window.TelegramCoordSync = TelegramCoordSync;
           imgQuality,
         );
         if (!pdfBlob) break;
-        if (pdfBlob.size <= TELEGRAM_MAX_BYTES || attempt === maxAttempts - 1)
+        if (pdfBlob.size <= INFI_CLOUD_MAX_BYTES || attempt === maxAttempts - 1)
           break;
 
         // Tighten scale and quality for the next pass
@@ -18743,7 +18755,7 @@ window.TelegramCoordSync = TelegramCoordSync;
       const filename = `INFI-BOARD_${cName.replace(/[^\w\-]+/g, "_")}_ManualSave.pdf`;
       const sizeMB = (pdfBlob.size / (1024 * 1024)).toFixed(2);
 
-      showTelegramSaveProgress(
+      showInfiCloudSaveProgress(
         "Saving to INFI-CLOUD...",
         `Uploading (${sizeMB} MB)...`,
       );
@@ -18756,7 +18768,7 @@ window.TelegramCoordSync = TelegramCoordSync;
         `📝 Manual Save: ${customName || "Unnamed Version"}\nClassroom: ${cName}\nSize: ${sizeMB} MB`,
       );
 
-      const tgResp = await fetchInfiCloud(
+      const cloudResp = await fetchInfiCloud(
         target.endpoint,
         {
           method: "POST",
@@ -18765,28 +18777,28 @@ window.TelegramCoordSync = TelegramCoordSync;
         target.usesProxy,
       );
 
-      if (tgResp.ok) {
-        console.log("[Telegram] PDF sent successfully.");
+      if (cloudResp.ok) {
+        console.log("[INFI-CLOUD] PDF sent successfully.");
         showStatusToast("Backup sent to INFI-CLOUD!");
-        updateSaveStatus("telegram_done");
+        updateSaveStatus("cloud_done");
         setTimeout(() => updateSaveStatus("local_saved"), 5000);
       } else {
-        console.error("[Telegram] Upload failed:", await tgResp.text());
+        console.error("[INFI-CLOUD] Upload failed:", await cloudResp.text());
         updateSaveStatus("retry");
         showStatusToast("INFI-CLOUD upload failed!");
       }
     } catch (err) {
-      console.error("[Telegram] Error processing upload:", err);
+      console.error("[INFI-CLOUD] Error processing upload:", err);
       updateSaveStatus("retry");
       showStatusToast("INFI-CLOUD upload failed!");
       appAlert("INFI-CLOUD PDF Upload Failed: " + err.message);
     } finally {
-      hideTelegramSaveProgress();
+      hideInfiCloudSaveProgress();
     }
   }
 
   // Builds a PDF blob for ONE history version only (not the whole board),
-  // used when the user taps "Send to Telegram" on a specific History item.
+  // used when the user taps "Send to INFI-CLOUD" on a specific History item.
   async function buildSingleVersionPdfBlob(
     PdfConstructor,
     version,
@@ -18830,18 +18842,18 @@ window.TelegramCoordSync = TelegramCoordSync;
     return outputPdf.output("blob");
   }
 
-  // Sends a single History version's slide as a PDF to Telegram.
-  // Triggered by the "Telegram" button on each history-item row.
-  async function sendVersionPdfToTelegram(version) {
-    showTelegramSaveProgress("Saving to INFI-CLOUD...", "Compressing PDF...");
+  // Sends a single History version's slide as a PDF to INFI-CLOUD.
+  // Triggered by the "INFI-CLOUD" button on each history-item row.
+  async function sendVersionPdfToInfiCloud(version) {
+    showInfiCloudSaveProgress("Saving to INFI-CLOUD...", "Compressing PDF...");
     try {
-      const target = await getBackupTelegramTarget();
+      const target = await getBackupInfiCloudTarget();
       if (!target) {
         showStatusToast("INFI-CLOUD export failed: Missing credentials or access key");
         return;
       }
 
-      updateSaveStatus("telegram_uploading");
+      updateSaveStatus("cloud_uploading");
       await new Promise((r) => setTimeout(r, 50));
 
       let PdfConstructor = window.jspdf?.jsPDF;
@@ -18868,7 +18880,7 @@ window.TelegramCoordSync = TelegramCoordSync;
       let pdfBlob = null;
       const maxAttempts = 4;
       for (let attempt = 0; attempt < maxAttempts; attempt++) {
-        showTelegramSaveProgress(
+        showInfiCloudSaveProgress(
           "Saving to INFI-CLOUD...",
           attempt === 0
             ? "Compressing PDF..."
@@ -18883,7 +18895,7 @@ window.TelegramCoordSync = TelegramCoordSync;
           imgQuality,
         );
         if (!pdfBlob) break;
-        if (pdfBlob.size <= TELEGRAM_MAX_BYTES || attempt === maxAttempts - 1)
+        if (pdfBlob.size <= INFI_CLOUD_MAX_BYTES || attempt === maxAttempts - 1)
           break;
 
         pdfScale = Math.max(0.4, pdfScale * 0.75);
@@ -18899,7 +18911,7 @@ window.TelegramCoordSync = TelegramCoordSync;
       const filename = `INFI-BOARD_${cName.replace(/[^\w\-]+/g, "_")}_v${version.versionNumber}.pdf`;
       const sizeMB = (pdfBlob.size / (1024 * 1024)).toFixed(2);
 
-      showTelegramSaveProgress(
+      showInfiCloudSaveProgress(
         "Saving to INFI-CLOUD...",
         `Uploading (${sizeMB} MB)...`,
       );
@@ -18912,7 +18924,7 @@ window.TelegramCoordSync = TelegramCoordSync;
         `📝 History Save: v${version.versionNumber} - ${version.action}\nClassroom: ${cName}\nSize: ${sizeMB} MB`,
       );
 
-      const tgResp = await fetchInfiCloud(
+      const cloudResp = await fetchInfiCloud(
         target.endpoint,
         {
           method: "POST",
@@ -18921,27 +18933,27 @@ window.TelegramCoordSync = TelegramCoordSync;
         target.usesProxy,
       );
 
-      if (tgResp.ok) {
-        console.log("[Telegram] Version PDF sent successfully.");
+      if (cloudResp.ok) {
+        console.log("[INFI-CLOUD] Version PDF sent successfully.");
         showStatusToast("Backup sent to INFI-CLOUD!");
-        updateSaveStatus("telegram_done");
+        updateSaveStatus("cloud_done");
         setTimeout(() => updateSaveStatus("local_saved"), 5000);
       } else {
-        console.error("[Telegram] Version upload failed:", await tgResp.text());
+        console.error("[INFI-CLOUD] Version upload failed:", await cloudResp.text());
         updateSaveStatus("retry");
         showStatusToast("INFI-CLOUD upload failed!");
       }
     } catch (err) {
-      console.error("[Telegram] Error processing version upload:", err);
+      console.error("[INFI-CLOUD] Error processing version upload:", err);
       updateSaveStatus("retry");
       showStatusToast("INFI-CLOUD upload failed!");
       appAlert("INFI-CLOUD PDF Upload Failed: " + err.message);
     } finally {
-      hideTelegramSaveProgress();
+      hideInfiCloudSaveProgress();
     }
   }
 
-  let _telegramUploadTimer = null;
+  let _infiCloudUploadTimer = null;
 
   document.getElementById("saveCustomVersionBtn").onclick = async () => {
     const input = document.getElementById("customVersionNameInput");
@@ -18960,8 +18972,8 @@ window.TelegramCoordSync = TelegramCoordSync;
         "Version saved: " + name + ". Generating INFI-CLOUD backup...",
       );
 
-      if (_telegramUploadTimer) clearTimeout(_telegramUploadTimer);
-      await sendPdfToTelegram(name);
+      if (_infiCloudUploadTimer) clearTimeout(_infiCloudUploadTimer);
+      await sendPdfToInfiCloud(name);
     } finally {
       saveBtn.disabled = false;
     }
