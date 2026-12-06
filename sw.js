@@ -1,5 +1,5 @@
 // INFI-BOARD Service Worker - Optimized Cache Eviction & Offline Support
-const CACHE_NAME = 'infi-board-v7';
+const CACHE_NAME = 'infi-board-v8';
 const CDN_CACHE = 'infi-cdn-cache-v1';
 const MAX_CDN_ITEMS = 50; // Storage limit for CDN cache to prevent bloat on 2GB/4GB Android devices
 
@@ -71,6 +71,11 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
   const url = new URL(event.request.url);
+
+  // Never cache Cloudflare Pages Functions / API proxy calls
+  if (url.origin === self.location.origin && url.pathname.startsWith('/api/')) {
+    return;
+  }
 
   // Cache CDN scripts (jsPDF, PDF.js, lucide) with storage limit eviction
   if (url.hostname === 'unpkg.com' || url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {

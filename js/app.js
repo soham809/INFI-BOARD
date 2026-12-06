@@ -3915,16 +3915,69 @@ window.TelegramCoordSync = TelegramCoordSync;
   let infiCloudAnnotationSaveTimer = null;
   let latestInfiCloudAction = "Auto saved";
 
+  const isHttpOrigin =
+    window.location.protocol === "http:" ||
+    window.location.protocol === "https:";
+  let infiCloudProxyStatus = null; // null = unchecked, true = available, false = unavailable
+
+  function hasDirectTelegramCredentials(token, chatId) {
+    return (
+      Boolean(token) &&
+      token !== "PASTE_BOT_TOKEN_HERE" &&
+      Boolean(chatId)
+    );
+  }
+
+  function canUseTelegramProxy() {
+    return isHttpOrigin && infiCloudProxyStatus !== false;
+  }
+
+  function resolveTelegramEndpoint(method, botToken) {
+    if (botToken && botToken !== "PASTE_BOT_TOKEN_HERE") {
+      return "https://api.telegram.org/bot" + botToken + "/" + method;
+    }
+    return "/api/telegram/" + method;
+  }
+
+  function resolveTelegramFileUrl(filePath, botToken) {
+    if (botToken && botToken !== "PASTE_BOT_TOKEN_HERE") {
+      return "https://api.telegram.org/file/bot" + botToken + "/" + filePath;
+    }
+    return "/api/telegram/file/" + filePath;
+  }
+
+  if (isHttpOrigin && !hasDirectTelegramCredentials(INFI_CLOUD_BOT_TOKEN, INFI_CLOUD_CHANNEL_ID)) {
+    fetch("/api/telegram/status", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && typeof data.configured === "boolean") {
+          infiCloudProxyStatus = data.configured;
+        } else {
+          infiCloudProxyStatus = false;
+        }
+      })
+      .catch(() => {
+        infiCloudProxyStatus = false;
+      });
+  }
+
   function infiCloudDirectConfigured() {
     return (
-      !!INFI_CLOUD_BOT_TOKEN &&
-      INFI_CLOUD_BOT_TOKEN !== "PASTE_BOT_TOKEN_HERE" &&
-      !!INFI_CLOUD_CHANNEL_ID
+      hasDirectTelegramCredentials(
+        INFI_CLOUD_BOT_TOKEN,
+        INFI_CLOUD_CHANNEL_ID,
+      ) || canUseTelegramProxy()
     );
   }
 
   function infiCloudBotEndpoint(method) {
-    return "https://api.telegram.org/bot" + INFI_CLOUD_BOT_TOKEN + "/" + method;
+    const directToken = hasDirectTelegramCredentials(
+      INFI_CLOUD_BOT_TOKEN,
+      INFI_CLOUD_CHANNEL_ID,
+    )
+      ? INFI_CLOUD_BOT_TOKEN
+      : "";
+    return resolveTelegramEndpoint(method, directToken);
   }
 
   function infiCloudSaveFailureMessage() {
@@ -4003,7 +4056,9 @@ window.TelegramCoordSync = TelegramCoordSync;
   }
 
   async function infiCloudGetChat() {
-    const query = "?chat_id=" + encodeURIComponent(INFI_CLOUD_CHANNEL_ID);
+    const query = INFI_CLOUD_CHANNEL_ID
+      ? "?chat_id=" + encodeURIComponent(INFI_CLOUD_CHANNEL_ID)
+      : "";
     const response = await fetch(infiCloudBotEndpoint("getChat") + query);
     const result = await response.json().catch(() => null);
     if (!response.ok || !result || result.ok === false) {
@@ -4014,7 +4069,9 @@ window.TelegramCoordSync = TelegramCoordSync;
 
   async function infiCloudSendDocument(file, caption) {
     const formData = new FormData();
-    formData.append("chat_id", INFI_CLOUD_CHANNEL_ID);
+    if (INFI_CLOUD_CHANNEL_ID) {
+      formData.append("chat_id", INFI_CLOUD_CHANNEL_ID);
+    }
     formData.append("document", file, file.name || "INFI-BOARD.pdf");
     if (caption) formData.append("caption", caption.slice(0, 1024));
     return infiCloudDirectRequest("sendDocument", {
@@ -5415,11 +5472,13 @@ window.TelegramCoordSync = TelegramCoordSync;
     clearPdfRenderMemory();
     const fileInfo = await infiCloudGetFile(fileId);
     if (!fileInfo?.file_path) throw new Error("INFI-CLOUD file path missing");
-    const fileUrl =
-      "https://api.telegram.org/file/bot" +
-      INFI_CLOUD_BOT_TOKEN +
-      "/" +
-      fileInfo.file_path;
+    const directToken = hasDirectTelegramCredentials(
+      INFI_CLOUD_BOT_TOKEN,
+      INFI_CLOUD_CHANNEL_ID,
+    )
+      ? INFI_CLOUD_BOT_TOKEN
+      : "";
+    const fileUrl = resolveTelegramFileUrl(fileInfo.file_path, directToken);
     const response = await fetch(fileUrl);
     if (!response.ok) throw new Error("INFI-CLOUD PDF download failed");
     const arrayBuffer = await response.arrayBuffer();
@@ -18448,24 +18507,35 @@ window.TelegramCoordSync = TelegramCoordSync;
     return outputPdf ? outputPdf.output("blob") : null;
   }
 
+  function getBackupTelegramTarget() {
+    let { token: botToken, chatId } = TelegramCoordSync.getCredentials();
+    if (!botToken && typeof INFI_CLOUD_BOT_TOKEN !== "undefined")
+      botToken = INFI_CLOUD_BOT_TOKEN;
+    if (!chatId && typeof INFI_CLOUD_CHANNEL_ID !== "undefined")
+      chatId = INFI_CLOUD_CHANNEL_ID;
+
+    if (hasDirectTelegramCredentials(botToken, chatId)) {
+      return {
+        endpoint: resolveTelegramEndpoint("sendDocument", botToken),
+        chatId,
+      };
+    }
+    if (canUseTelegramProxy()) {
+      return {
+        endpoint: resolveTelegramEndpoint("sendDocument", ""),
+        chatId: "",
+      };
+    }
+    return null;
+  }
+
   async function sendPdfToTelegram(customName = "") {
     // Show the loading icon immediately so the user gets feedback the moment
     // a manual save is triggered from History, before compression even starts.
     showTelegramSaveProgress("Saving to INFI-CLOUD...", "Compressing PDF...");
     try {
-      let botToken =
-        window.ENV?.TELEGRAM_BOT_TOKEN ||
-        localStorage.getItem("infi_telegram_bot_token");
-      if (!botToken && typeof INFI_CLOUD_BOT_TOKEN !== "undefined")
-        botToken = INFI_CLOUD_BOT_TOKEN;
-
-      let chatId =
-        window.ENV?.TELEGRAM_CHAT_ID ||
-        localStorage.getItem("infi_telegram_chat_id");
-      if (!chatId && typeof INFI_CLOUD_CHANNEL_ID !== "undefined")
-        chatId = INFI_CLOUD_CHANNEL_ID;
-
-      if (!botToken || !chatId) {
+      const target = getBackupTelegramTarget();
+      if (!target) {
         showStatusToast("INFI-CLOUD export failed: No Bot Token");
         return;
       }
@@ -18547,20 +18617,17 @@ window.TelegramCoordSync = TelegramCoordSync;
       );
 
       const formData = new FormData();
-      formData.append("chat_id", chatId);
+      if (target.chatId) formData.append("chat_id", target.chatId);
       formData.append("document", pdfBlob, filename);
       formData.append(
         "caption",
         `📝 Manual Save: ${customName || "Unnamed Version"}\nClassroom: ${cName}\nSize: ${sizeMB} MB`,
       );
 
-      const tgResp = await fetch(
-        `https://api.telegram.org/bot${botToken}/sendDocument`,
-        {
-          method: "POST",
-          body: formData,
-        },
-      );
+      const tgResp = await fetch(target.endpoint, {
+        method: "POST",
+        body: formData,
+      });
 
       if (tgResp.ok) {
         console.log("[Telegram] PDF sent successfully.");
@@ -18632,19 +18699,8 @@ window.TelegramCoordSync = TelegramCoordSync;
   async function sendVersionPdfToTelegram(version) {
     showTelegramSaveProgress("Saving to INFI-CLOUD...", "Compressing PDF...");
     try {
-      let botToken =
-        window.ENV?.TELEGRAM_BOT_TOKEN ||
-        localStorage.getItem("infi_telegram_bot_token");
-      if (!botToken && typeof INFI_CLOUD_BOT_TOKEN !== "undefined")
-        botToken = INFI_CLOUD_BOT_TOKEN;
-
-      let chatId =
-        window.ENV?.TELEGRAM_CHAT_ID ||
-        localStorage.getItem("infi_telegram_chat_id");
-      if (!chatId && typeof INFI_CLOUD_CHANNEL_ID !== "undefined")
-        chatId = INFI_CLOUD_CHANNEL_ID;
-
-      if (!botToken || !chatId) {
+      const target = getBackupTelegramTarget();
+      if (!target) {
         showStatusToast("INFI-CLOUD export failed: No Bot Token");
         return;
       }
@@ -18713,20 +18769,17 @@ window.TelegramCoordSync = TelegramCoordSync;
       );
 
       const formData = new FormData();
-      formData.append("chat_id", chatId);
+      if (target.chatId) formData.append("chat_id", target.chatId);
       formData.append("document", pdfBlob, filename);
       formData.append(
         "caption",
         `📝 History Save: v${version.versionNumber} - ${version.action}\nClassroom: ${cName}\nSize: ${sizeMB} MB`,
       );
 
-      const tgResp = await fetch(
-        `https://api.telegram.org/bot${botToken}/sendDocument`,
-        {
-          method: "POST",
-          body: formData,
-        },
-      );
+      const tgResp = await fetch(target.endpoint, {
+        method: "POST",
+        body: formData,
+      });
 
       if (tgResp.ok) {
         console.log("[Telegram] Version PDF sent successfully.");
