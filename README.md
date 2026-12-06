@@ -181,6 +181,10 @@ INFI-BOARD/
 │   ├── onboarding.css               # Classroom onboarding & session styles
 │   ├── animations.css               # Fluid transitions & keyframes
 │   └── performance.css              # Low-spec device (body.perf-mode) overrides
+├── functions/
+│   └── api/
+│       └── cloud/
+│           └── [[path]].js          # Authenticated Cloudflare Pages INFI-CLOUD proxy
 ├── js/
 │   ├── app.js                       # Core controller, brushes, tools & widgets
 │   ├── annotation/
@@ -197,8 +201,11 @@ INFI-BOARD/
 │       ├── constants.js             # Default canvas sizes, palettes & board themes
 │       ├── helpers.js               # Math & formatting helpers
 │       └── storage.js               # Safe JSON LocalStorage wrapper
+├── .env.example                     # Environment variable template for INFI-CLOUD
+├── .gitignore                       # Ignores local secrets, caches & build files
 ├── env.js                           # Runtime API & environment configuration
 ├── index.html                       # Single-page smart-board layout
+├── LICENSE                          # MIT License
 ├── sw.js                            # Service Worker (offline shell + capped CDN cache)
 └── README.md                        # Documentation
 ```
@@ -237,13 +244,28 @@ Open **`http://localhost:8080`** in **Chrome**, **Edge**, or **Brave**, then cli
 ### Option 2 — Direct Browser Launch
 Simply open `index.html` directly in any modern browser to start drawing, importing PDFs, and presenting immediately.
 
+### Option 3 — Cloudflare Pages Deployment *(with Optional INFI-CLOUD Sync)*
+1. Deploy this repository directly to **Cloudflare Pages** (no build command needed; publish directory is `.`).
+2. Under **Settings → Environment variables**, add the secrets defined in [.env.example](.env.example):
+   * `INFI_CLOUD_API_BASE` — Upstream cloud API origin URL
+   * `INFI_CLOUD_BOT_TOKEN` — Cloud sync bot token
+   * `INFI_CLOUD_CHANNEL_ID` — Target cloud channel ID
+   * `INFI_CLOUD_API_KEY` — Your custom access key required by [functions/api/cloud/[[path]].js](functions/api/cloud/%5B%5Bpath%5D%5D.js)
+3. When triggering a cloud upload or sync in the browser, enter `INFI_CLOUD_API_KEY` once when prompted.
+
 ---
 
 ## 🔒 Privacy & Local-First Design
 
 * **💾 Local Session Storage**: Drawings, slides, and imported PDFs stay inside your browser's local memory and `localStorage` by default.
 * **🚫 Zero Analytics Trackers**: No third-party ad trackers or hidden telemetry.
-* **🌐 Optional Cloud Sync**: When deployed to Cloudflare Pages with [functions/api/cloud/[[path]].js](functions/api/cloud/%5B%5Bpath%5D%5D.js), configure `INFI_CLOUD_API_BASE`, `INFI_CLOUD_BOT_TOKEN`, `INFI_CLOUD_CHANNEL_ID`, and `INFI_CLOUD_API_KEY` as environment secrets (see [.env.example](.env.example)). All proxy endpoints require `INFI_CLOUD_API_KEY` via `X-INFI-Cloud-Key` or `Authorization: Bearer <key>`, enforce same-origin requests, and pin `chat_id` on the server.
+* **🌐 Optional Cloud Sync**: When deployed to Cloudflare Pages with [functions/api/cloud/[[path]].js](functions/api/cloud/%5B%5Bpath%5D%5D.js), all `/api/cloud/*` endpoints require `INFI_CLOUD_API_KEY` (`X-INFI-Cloud-Key` or `Authorization: Bearer <key>`), block cross-origin requests, and pin `chat_id` on the server.
+
+---
+
+## 📄 License
+
+Distributed under the **MIT License**. See [LICENSE](LICENSE) for full terms.
 
 ---
 
