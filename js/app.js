@@ -1391,16 +1391,25 @@ window.TelegramCoordSync = TelegramCoordSync;
     });
   }
 
-  function appPrompt(message, defaultValue = "", title = "INFI-BOARD") {
+  function appPrompt(
+    message,
+    defaultValue = "",
+    title = "INFI-BOARD",
+    options = {},
+  ) {
     return new Promise((resolve) => {
+      const inputType = options.inputType === "password" ? "password" : "text";
+      const placeholderAttr = options.placeholder
+        ? ` placeholder="${escapeHtml(options.placeholder)}"`
+        : "";
       const backdrop = document.createElement("div");
       backdrop.className = "app-dialog-backdrop";
       backdrop.innerHTML = `
-          <div class="app-dialog" role="dialog" aria-modal="true" aria-label="${title}">
-            <div class="app-dialog-head">${title}</div>
+          <div class="app-dialog" role="dialog" aria-modal="true" aria-label="${escapeHtml(title)}">
+            <div class="app-dialog-head">${escapeHtml(title)}</div>
             <div class="app-dialog-body">
               <div style="margin-bottom:10px; color:#e2e8f0; font-size:13px;">${message}</div>
-              <input type="text" id="appPromptInput" value="${escapeHtml(defaultValue)}" style="width:100%; height:38px; padding:0 12px; border-radius:8px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.2); color:#fff; font-size:13px; outline:none;" />
+              <input type="${inputType}" id="appPromptInput" value="${escapeHtml(defaultValue)}"${placeholderAttr} autocomplete="off" style="width:100%; height:38px; padding:0 12px; border-radius:8px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.2); color:#fff; font-size:13px; outline:none;" />
             </div>
             <div class="app-dialog-actions">
               <button class="darkbtn" data-dialog-action="cancel">Cancel</button>
@@ -3918,7 +3927,9 @@ window.TelegramCoordSync = TelegramCoordSync;
   const isHttpOrigin =
     window.location.protocol === "http:" ||
     window.location.protocol === "https:";
+  const INFI_CLOUD_KEY_STORAGE_KEY = "infi_cloud_api_key";
   let infiCloudProxyStatus = null; // null = unchecked, true = available, false = unavailable
+  let _infiCloudKeyPromptPromise = null;
 
   function hasDirectTelegramCredentials(token, chatId) {
     return (
@@ -3928,8 +3939,42 @@ window.TelegramCoordSync = TelegramCoordSync;
     );
   }
 
+  function getInfiCloudProxyKey() {
+    let storedKey = "";
+    try {
+      storedKey = localStorage.getItem(INFI_CLOUD_KEY_STORAGE_KEY) || "";
+    } catch {
+      storedKey = "";
+    }
+    return (window.ENV?.INFI_CLOUD_API_KEY || storedKey).trim();
+  }
+
+  function setInfiCloudProxyKey(key) {
+    const trimmed = (key || "").trim();
+    try {
+      if (trimmed) {
+        localStorage.setItem(INFI_CLOUD_KEY_STORAGE_KEY, trimmed);
+      } else {
+        localStorage.removeItem(INFI_CLOUD_KEY_STORAGE_KEY);
+      }
+    } catch {
+      // Non-fatal.
+    }
+  }
+
+  function usingInfiCloudProxy() {
+    return (
+      isHttpOrigin &&
+      !hasDirectTelegramCredentials(INFI_CLOUD_BOT_TOKEN, INFI_CLOUD_CHANNEL_ID)
+    );
+  }
+
   function canUseTelegramProxy() {
-    return isHttpOrigin && infiCloudProxyStatus !== false;
+    return (
+      usingInfiCloudProxy() &&
+      infiCloudProxyStatus === true &&
+      Boolean(getInfiCloudProxyKey())
+    );
   }
 
   function resolveTelegramEndpoint(method, botToken) {
@@ -3946,19 +3991,94 @@ window.TelegramCoordSync = TelegramCoordSync;
     return "/api/telegram/file/" + filePath;
   }
 
-  if (isHttpOrigin && !hasDirectTelegramCredentials(INFI_CLOUD_BOT_TOKEN, INFI_CLOUD_CHANNEL_ID)) {
-    fetch("/api/telegram/status", { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data && typeof data.configured === "boolean") {
-          infiCloudProxyStatus = data.configured;
-        } else {
-          infiCloudProxyStatus = false;
-        }
-      })
-      .catch(() => {
-        infiCloudProxyStatus = false;
+  async function refreshInfiCloudProxyStatus() {
+    if (!usingInfiCloudProxy()) {
+      infiCloudProxyStatus = false;
+      return null;
+    }
+    try {
+      const headers = {};
+      const key = getInfiCloudProxyKey();
+      if (key) headers["X-INFI-Cloud-Key"] = key;
+      const res = await fetch("/api/telegram/status", {
+        cache: "no-store",
+        headers,
       });
+      const data = res.ok ? await res.json().catch(() => null) : null;
+      if (data && typeof data.configured === "boolean") {
+        infiCloudProxyStatus = Boolean(
+          data.configured && data.authConfigured !== false,
+        );
+      } else {
+        infiCloudProxyStatus = false;
+      }
+      return data;
+    } catch {
+      infiCloudProxyStatus = false;
+      return null;
+    }
+  }
+
+  if (usingInfiCloudProxy()) {
+    refreshInfiCloudProxyStatus();
+  }
+
+  /**
+   * Prompt an authorized user for the server's INFI_CLOUD_API_KEY when invoking
+   * a manual INFI-CLOUD action through the Cloudflare Pages proxy.
+   */
+  async function ensureInfiCloudProxyAuth(
+    promptMessage = "Enter the INFI-CLOUD access key to sync with the server:",
+  ) {
+    if (!usingInfiCloudProxy()) return true;
+    if (infiCloudProxyStatus === null) {
+      await refreshInfiCloudProxyStatus();
+    }
+    if (infiCloudProxyStatus !== true) return false;
+    if (getInfiCloudProxyKey()) return true;
+
+    if (!_infiCloudKeyPromptPromise) {
+      _infiCloudKeyPromptPromise = (async () => {
+        const entered = await appPrompt(
+          promptMessage,
+          "",
+          "INFI-CLOUD Access Key",
+          {
+            inputType: "password",
+            placeholder: "Access key...",
+          },
+        );
+        if (!entered) return false;
+
+        setInfiCloudProxyKey(entered);
+        const status = await refreshInfiCloudProxyStatus();
+        if (status && status.authenticated === false) {
+          setInfiCloudProxyKey("");
+          showStatusToast("Invalid INFI-CLOUD access key");
+          return false;
+        }
+        return true;
+      })().finally(() => {
+        _infiCloudKeyPromptPromise = null;
+      });
+    }
+    return _infiCloudKeyPromptPromise;
+  }
+
+  async function fetchInfiCloud(url, options = {}, usesProxy = usingInfiCloudProxy()) {
+    if (!usesProxy) {
+      return fetch(url, options);
+    }
+    const headers = new Headers(options.headers || {});
+    const proxyKey = getInfiCloudProxyKey();
+    if (proxyKey) {
+      headers.set("X-INFI-Cloud-Key", proxyKey);
+    }
+    const response = await fetch(url, { ...options, headers });
+    if (response.status === 401) {
+      setInfiCloudProxyKey("");
+    }
+    return response;
   }
 
   function infiCloudDirectConfigured() {
@@ -3981,7 +4101,7 @@ window.TelegramCoordSync = TelegramCoordSync;
   }
 
   function infiCloudSaveFailureMessage() {
-    return "INFI-CLOUD save failed. Check bot token, channel ID, bot admin permission, or internet.";
+    return "INFI-CLOUD save failed. Check bot token, channel ID, access key, or internet.";
   }
 
   async function infiCloudDirectRequest(method, options = {}, retries = 3) {
@@ -3997,7 +4117,7 @@ window.TelegramCoordSync = TelegramCoordSync;
     }
     let lastError;
     for (let i = 0; i < retries; i++) {
-      const response = await fetch(infiCloudBotEndpoint(method), options);
+      const response = await fetchInfiCloud(infiCloudBotEndpoint(method), options);
       const result = await response.json().catch(() => null);
       if (response.ok && result && result.ok !== false) {
         return result.result;
@@ -4059,7 +4179,7 @@ window.TelegramCoordSync = TelegramCoordSync;
     const query = INFI_CLOUD_CHANNEL_ID
       ? "?chat_id=" + encodeURIComponent(INFI_CLOUD_CHANNEL_ID)
       : "";
-    const response = await fetch(infiCloudBotEndpoint("getChat") + query);
+    const response = await fetchInfiCloud(infiCloudBotEndpoint("getChat") + query);
     const result = await response.json().catch(() => null);
     if (!response.ok || !result || result.ok === false) {
       throw new Error(result?.description || "INFI-CLOUD getChat failed");
@@ -4082,7 +4202,7 @@ window.TelegramCoordSync = TelegramCoordSync;
 
   async function infiCloudGetFile(fileId) {
     const query = "?file_id=" + encodeURIComponent(fileId);
-    const response = await fetch(infiCloudBotEndpoint("getFile") + query);
+    const response = await fetchInfiCloud(infiCloudBotEndpoint("getFile") + query);
     const result = await response.json().catch(() => null);
     if (!response.ok || !result || result.ok === false) {
       throw new Error(result?.description || "INFI-CLOUD file lookup failed");
@@ -5446,6 +5566,10 @@ window.TelegramCoordSync = TelegramCoordSync;
 
   async function testInfiCloudSave() {
     const nuSendBtn = document.getElementById("testINFI-CLOUDBtn");
+    if (!(await ensureInfiCloudProxyAuth())) {
+      showStatusToast("INFI-CLOUD requires a valid access key");
+      return;
+    }
     updateSaveStatus("annotations_saving");
     try {
       await infiCloudSendMessage("INFI-BOARD INFI-CLOUD direct sync working");
@@ -5479,7 +5603,7 @@ window.TelegramCoordSync = TelegramCoordSync;
       ? INFI_CLOUD_BOT_TOKEN
       : "";
     const fileUrl = resolveTelegramFileUrl(fileInfo.file_path, directToken);
-    const response = await fetch(fileUrl);
+    const response = await fetchInfiCloud(fileUrl, {}, !directToken);
     if (!response.ok) throw new Error("INFI-CLOUD PDF download failed");
     const arrayBuffer = await response.arrayBuffer();
     pdfBuffer = arrayBuffer;
@@ -18383,6 +18507,10 @@ window.TelegramCoordSync = TelegramCoordSync;
       setStatus("Nothing on the board to upload");
       return;
     }
+    if (!(await ensureInfiCloudProxyAuth())) {
+      setStatus("INFI-CLOUD upload cancelled");
+      return;
+    }
     infiCloudUploadBusy = true;
     closePopovers();
     const modal = document.getElementById("infiCloudUploadModal");
@@ -18507,7 +18635,7 @@ window.TelegramCoordSync = TelegramCoordSync;
     return outputPdf ? outputPdf.output("blob") : null;
   }
 
-  function getBackupTelegramTarget() {
+  async function getBackupTelegramTarget() {
     let { token: botToken, chatId } = TelegramCoordSync.getCredentials();
     if (!botToken && typeof INFI_CLOUD_BOT_TOKEN !== "undefined")
       botToken = INFI_CLOUD_BOT_TOKEN;
@@ -18518,13 +18646,17 @@ window.TelegramCoordSync = TelegramCoordSync;
       return {
         endpoint: resolveTelegramEndpoint("sendDocument", botToken),
         chatId,
+        usesProxy: false,
       };
     }
-    if (canUseTelegramProxy()) {
-      return {
-        endpoint: resolveTelegramEndpoint("sendDocument", ""),
-        chatId: "",
-      };
+    if (await ensureInfiCloudProxyAuth()) {
+      if (canUseTelegramProxy()) {
+        return {
+          endpoint: resolveTelegramEndpoint("sendDocument", ""),
+          chatId: "",
+          usesProxy: true,
+        };
+      }
     }
     return null;
   }
@@ -18534,9 +18666,9 @@ window.TelegramCoordSync = TelegramCoordSync;
     // a manual save is triggered from History, before compression even starts.
     showTelegramSaveProgress("Saving to INFI-CLOUD...", "Compressing PDF...");
     try {
-      const target = getBackupTelegramTarget();
+      const target = await getBackupTelegramTarget();
       if (!target) {
-        showStatusToast("INFI-CLOUD export failed: No Bot Token");
+        showStatusToast("INFI-CLOUD export failed: Missing credentials or access key");
         return;
       }
 
@@ -18624,10 +18756,14 @@ window.TelegramCoordSync = TelegramCoordSync;
         `📝 Manual Save: ${customName || "Unnamed Version"}\nClassroom: ${cName}\nSize: ${sizeMB} MB`,
       );
 
-      const tgResp = await fetch(target.endpoint, {
-        method: "POST",
-        body: formData,
-      });
+      const tgResp = await fetchInfiCloud(
+        target.endpoint,
+        {
+          method: "POST",
+          body: formData,
+        },
+        target.usesProxy,
+      );
 
       if (tgResp.ok) {
         console.log("[Telegram] PDF sent successfully.");
@@ -18699,9 +18835,9 @@ window.TelegramCoordSync = TelegramCoordSync;
   async function sendVersionPdfToTelegram(version) {
     showTelegramSaveProgress("Saving to INFI-CLOUD...", "Compressing PDF...");
     try {
-      const target = getBackupTelegramTarget();
+      const target = await getBackupTelegramTarget();
       if (!target) {
-        showStatusToast("INFI-CLOUD export failed: No Bot Token");
+        showStatusToast("INFI-CLOUD export failed: Missing credentials or access key");
         return;
       }
 
@@ -18776,10 +18912,14 @@ window.TelegramCoordSync = TelegramCoordSync;
         `📝 History Save: v${version.versionNumber} - ${version.action}\nClassroom: ${cName}\nSize: ${sizeMB} MB`,
       );
 
-      const tgResp = await fetch(target.endpoint, {
-        method: "POST",
-        body: formData,
-      });
+      const tgResp = await fetchInfiCloud(
+        target.endpoint,
+        {
+          method: "POST",
+          body: formData,
+        },
+        target.usesProxy,
+      );
 
       if (tgResp.ok) {
         console.log("[Telegram] Version PDF sent successfully.");

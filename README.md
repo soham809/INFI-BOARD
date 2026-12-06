@@ -243,7 +243,7 @@ Simply open `index.html` directly in any modern browser to start drawing, import
 
 * **💾 Local Session Storage**: Drawings, slides, and imported PDFs stay inside your browser's local memory and `localStorage` by default.
 * **🚫 Zero Analytics Trackers**: No third-party ad trackers or hidden telemetry.
-* **🌐 Optional Cloud Sync**: `env.js` provides optional configuration hooks if you choose to enable INFI-CLOUD or AI integrations.
+* **🌐 Optional Cloud Sync**: When deployed to Cloudflare Pages with [functions/api/telegram/[[path]].js](functions/api/telegram/%5B%5Bpath%5D%5D.js), set `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, and `INFI_CLOUD_API_KEY` as environment secrets (see [.env.example](.env.example)). All proxy endpoints require `INFI_CLOUD_API_KEY` via `X-INFI-Cloud-Key` or `Authorization: Bearer <key>`, enforce same-origin requests, and pin `chat_id` on the server.
 
 ---
 
