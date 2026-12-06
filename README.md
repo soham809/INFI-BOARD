@@ -2,11 +2,23 @@
 
 <img src="assets/logo-512.png" alt="INFI-BOARD Logo" width="160" />
 
-# INFI-BOARD
+# ♾️ INFI-BOARD
 
-### **Next-Generation Smart Digital Whiteboard & Interactive Classroom Suite**
+### **Free Online HTML5 Digital Whiteboard, Smart Board PDF & PowerPoint Annotation App**
 
-*Built with pure HTML5 Canvas, CSS3 & Vanilla ES6+ — 60fps ultra-smooth inking, PDF/PPTX teaching, 3D geometry, and smart classroom utilities with full offline PWA support.*
+*A free, offline-first PWA digital whiteboard built by **INFI-VERSE** with pure HTML5 Canvas, CSS3 & Vanilla ES6+ — delivering 60fps ultra-smooth ink, smart board PDF & PPTX annotation, 3D geometry, and interactive flat panel (IFP) classroom tools with zero build steps.*
+
+<p>
+  <a href="https://infi-board.pages.dev/">
+    <img src="https://img.shields.io/badge/Launch_Live_App-infi--board.pages.dev-2563EB?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Launch INFI-BOARD Live Web App" />
+  </a>
+  <a href="https://infi-board.pages.dev/features/">
+    <img src="https://img.shields.io/badge/Features_%26_Guide-Explore_Tools-0EA5E9?style=for-the-badge&logo=bookstack&logoColor=white" alt="INFI-BOARD Features and Classroom Guide" />
+  </a>
+  <a href="https://github.com/soham809/INFI-BOARD">
+    <img src="https://img.shields.io/badge/GitHub-soham809%2FINFI--BOARD-111827?style=for-the-badge&logo=github&logoColor=white" alt="INFI-BOARD GitHub Repository" />
+  </a>
+</p>
 
 <p>
   <img src="https://img.shields.io/badge/INFI--VERSE-Product-2563EB?style=for-the-badge&logo=sparkles&logoColor=white" alt="INFI-VERSE Product" />
@@ -18,13 +30,20 @@
 </p>
 
 <p>
+  <strong>🌐 Live App:</strong> <a href="https://infi-board.pages.dev/">https://infi-board.pages.dev/</a> •
+  <strong>📘 Classroom Guide:</strong> <a href="https://infi-board.pages.dev/features/">https://infi-board.pages.dev/features/</a> •
+  <strong>💻 Source Code:</strong> <a href="https://github.com/soham809/INFI-BOARD">GitHub Repo</a>
+</p>
+
+<p>
   <a href="#-overview">🌟 Overview</a> •
   <a href="#-drawing--inking-studio">🎨 Drawing Studio</a> •
   <a href="#-shapes--3d-geometry">📐 Geometry</a> •
   <a href="#-classroom-utilities-suite">🧰 Classroom Tools</a> •
   <a href="#-architecture--performance">⚡ Architecture</a> •
   <a href="#-keyboard-shortcuts">🔑 Shortcuts</a> •
-  <a href="#-getting-started">🚀 Quick Start</a>
+  <a href="#-getting-started">🚀 Quick Start</a> •
+  <a href="#-seo--project-documentation">📑 Docs</a>
 </p>
 
 </div>
@@ -33,9 +52,9 @@
 
 ## 🌟 Overview
 
-**INFI-BOARD** is a high-performance, browser-native digital smart-board and interactive presentation workspace engineered specifically for **Interactive Flat Panels (IFPs)**, **Android Smart TVs**, **stylus tablets / iPads**, and **desktop browsers**.
+**INFI-BOARD** (by **INFI-VERSE**) is a **free online HTML5 digital whiteboard** and **smart board PDF & PowerPoint annotation app** engineered specifically as **interactive flat panel (IFP) teaching software**, while running seamlessly on **Android Smart TVs**, **stylus tablets / iPads**, and **desktop browsers**.
 
-With **zero build tools** and **full offline Service Worker caching**, INFI-BOARD transforms any screen into an expressive classroom canvas featuring buttery-smooth 60fps multi-touch ink, multi-page PDF & PowerPoint annotation, interactive math & geometry instruments, and local session persistence.
+Designed with **zero build tools** and deployed as an **offline-first PWA** with full Service Worker caching, INFI-BOARD turns any browser or smart board into an instant classroom studio featuring 60fps multi-touch ink, multi-page PDF & PowerPoint (`.pptx`) annotation, **3D geometry & classroom tools**, and local session persistence. Try the live web app immediately at **[https://infi-board.pages.dev/](https://infi-board.pages.dev/)** or explore the full tool reference at **[https://infi-board.pages.dev/features/](https://infi-board.pages.dev/features/)**.
 
 <table>
   <tr>
@@ -173,14 +192,22 @@ INFI-BOARD/
 ├── assets/
 │   ├── INFI-BOARD.png               # Primary brand mark
 │   ├── INFI-BOARD-transparent.png   # Transparent logo asset
-│   ├── logo-512.png                 # Splash & high-res PWA icon
-│   ├── logo-192.png                 # Favicon, mobile & topbar icon
-│   └── logo.png                     # Standard web logo
+│   ├── icon-192.png                 # Square 192x192 PWA & favicon icon
+│   ├── icon-512.png                 # Square 512x512 PWA & maskable icon
+│   ├── logo-512.png                 # Splash & high-res brand asset
+│   ├── logo-192.png                 # Compact brand mark
+│   ├── logo.png                     # Standard web logo
+│   └── og-image.png                 # 1200x630 Open Graph & social preview card
 ├── css/
 │   ├── app.css                      # Core smart-board UI, glass docks & popovers
 │   ├── onboarding.css               # Classroom onboarding & session styles
 │   ├── animations.css               # Fluid transitions & keyframes
 │   └── performance.css              # Low-spec device (body.perf-mode) overrides
+├── docs/
+│   ├── SEO_AUDIT.md                 # Before-and-after technical & on-page SEO audit
+│   └── EXTERNAL_SEO_ACTION_PLAN.md  # GSC, GitHub metadata & off-page discoverability plan
+├── features/
+│   └── index.html                   # Crawlable Features, Tools & Classroom Guide (/features/)
 ├── functions/
 │   └── api/
 │       └── cloud/
@@ -201,13 +228,21 @@ INFI-BOARD/
 │       ├── constants.js             # Default canvas sizes, palettes & board themes
 │       ├── helpers.js               # Math & formatting helpers
 │       └── storage.js               # Safe JSON LocalStorage wrapper
+├── scripts/
+│   └── verify-seo.py                # Automated technical SEO, asset & Chromium audit
 ├── .env.example                     # Environment variable template for INFI-CLOUD
 ├── .gitignore                       # Ignores local secrets, caches & build files
+├── 404.html                         # Custom branded 404 page (noindex, nofollow)
+├── _headers                         # Cloudflare Pages security, cache & header rules
 ├── env.js                           # Runtime API & environment configuration
 ├── index.html                       # Single-page smart-board layout
+├── INFI-BOARD.png                   # Root brand banner image
 ├── LICENSE                          # MIT License
-├── sw.js                            # Service Worker (offline shell + capped CDN cache)
-└── README.md                        # Documentation
+├── manifest.webmanifest             # Static W3C Web App Manifest for PWA & crawlers
+├── README.md                        # Project documentation
+├── robots.txt                       # Search engine crawl rules & sitemap pointer
+├── sitemap.xml                      # Canonical XML sitemap (/ and /features/)
+└── sw.js                            # Service Worker (offline shell + capped CDN cache)
 ```
 
 ---
@@ -227,7 +262,7 @@ INFI-BOARD/
 
 ## 🚀 Getting Started
 
-Because INFI-BOARD is built with zero bundlers or build steps, you can launch it in seconds:
+Use INFI-BOARD online right away at **[https://infi-board.pages.dev/](https://infi-board.pages.dev/)**, or run it locally in seconds with zero bundlers or build steps:
 
 ### Option 1 — Local HTTP Server *(Recommended for PWA & Service Worker)*
 
@@ -263,6 +298,13 @@ Simply open `index.html` directly in any modern browser to start drawing, import
 
 ---
 
+## 📑 SEO & Project Documentation
+
+* **[Before-and-After SEO Audit Checklist](docs/SEO_AUDIT.md)** — Full mapping of technical SEO, on-page/semantic HTML, and repository discoverability gaps to verified workspace fixes.
+* **[External SEO & Off-Page Action Plan](docs/EXTERNAL_SEO_ACTION_PLAN.md)** — Post-deploy header checks, Google Search Console setup for `https://infi-board.pages.dev/`, GitHub repository metadata/topics for `https://github.com/soham809/INFI-BOARD`, and brand disambiguation strategy.
+
+---
+
 ## 📄 License
 
 Distributed under the **MIT License**. See [LICENSE](LICENSE) for full terms.
@@ -271,8 +313,14 @@ Distributed under the **MIT License**. See [LICENSE](LICENSE) for full terms.
 
 <div align="center">
 
-**Designed & Created by  soni soham**  
+**Designed & Created by SOHAM**  
 *A product of **INFI-VERSE***
+
+<p>
+  <a href="https://infi-board.pages.dev/">Live App</a> •
+  <a href="https://infi-board.pages.dev/features/">Features &amp; Guide</a> •
+  <a href="https://github.com/soham809/INFI-BOARD">GitHub Repository</a>
+</p>
 
 <img src="https://img.shields.io/badge/Made_with-%E2%9D%A4%EF%B8%8F_for_Educators-EC4899?style=for-the-badge" alt="Made for Educators" />
 

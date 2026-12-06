@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>INFI-BOARD Features, Tools &amp; Classroom Guide | INFI-VERSE</title>
+  <meta name="description" content="Explore INFI-BOARD's 60fps digital whiteboard brushes, 41 2D/3D shapes, 15 classroom tools, PDF &amp; PPTX annotation, keyboard shortcuts, and offline PWA mode." />
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+  <meta name="author" content="Soham (INFI-VERSE)" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#06080d" />
+  <link rel="canonical" href="https://infi-board.pages.dev/features/" />
+  <link rel="manifest" id="staticManifestLink" href="../manifest.webmanifest" />
+  <script>if(window.location.protocol==="file:")document.getElementById("staticManifestLink")?.remove();</script>
+
+  <link rel="icon" sizes="192x192" href="../assets/icon-192.png" type="image/png" />
+  <link rel="icon" sizes="512x512" href="../assets/icon-512.png" type="image/png" />
+  <link rel="apple-touch-icon" sizes="192x192" href="../assets/icon-192.png" />
+
+  <!-- Open Graph / Social Sharing -->
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://infi-board.pages.dev/features/" />
+  <meta property="og:site_name" content="INFI-BOARD" />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:title" content="INFI-BOARD Features, Tools &amp; Classroom Guide | INFI-VERSE" />
+  <meta property="og:description" content="Complete guide to INFI-BOARD's 60fps brushes, 41 2D/3D shapes, 15 interactive classroom instruments, PDF/PPTX annotation, shortcuts, and offline PWA." />
+  <meta property="og:image" content="https://infi-board.pages.dev/assets/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:type" content="image/png" />
+  <meta property="og:image:alt" content="INFI-BOARD Smart Digital Whiteboard and PDF Annotation Studio preview" />
+
+  <!-- Twitter / X Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:url" content="https://infi-board.pages.dev/features/" />
+  <meta name="twitter:title" content="INFI-BOARD Features, Tools &amp; Classroom Guide | INFI-VERSE" />
+  <meta name="twitter:description" content="Complete guide to INFI-BOARD's 60fps brushes, 41 2D/3D shapes, 15 interactive classroom instruments, PDF/PPTX annotation, shortcuts, and offline PWA." />
+  <meta name="twitter:image" content="https://infi-board.pages.dev/assets/og-image.png" />
+  <meta name="twitter:image:alt" content="INFI-BOARD Smart Digital Whiteboard and PDF Annotation Studio preview" />
+
+  <!-- Structured Data (JSON-LD) -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebApplication",
+        "@id": "https://infi-board.pages.dev/#app",
+        "name": "INFI-BOARD",
+        "alternateName": "INFI-BOARD by INFI-VERSE",
+        "url": "https://infi-board.pages.dev/",
+        "description": "Free, offline-ready 60fps HTML5 digital whiteboard for classroom teaching, PDF and PowerPoint annotation, 3D geometry, and interactive smart boards.",
+        "applicationCategory": "EducationalApplication",
+        "applicationSubCategory": "Digital Whiteboard & PDF Annotation",
+        "operatingSystem": "Web, Windows, macOS, Linux, Android, iPadOS, Interactive Flat Panel",
+        "browserRequirements": "Requires HTML5 Canvas and JavaScript",
+        "isAccessibleForFree": true,
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        },
+        "image": "https://infi-board.pages.dev/assets/og-image.png",
+        "screenshot": "https://infi-board.pages.dev/assets/og-image.png",
+        "softwareHelp": "https://infi-board.pages.dev/features/",
+        "sameAs": [
+          "https://github.com/soham809/INFI-BOARD"
+        ],
+        "author": {
+          "@type": "Person",
+          "name": "Soham"
+        },
+        "publisher": {
+          "@type": "Organization",
+          "name": "INFI-VERSE",
+          "url": "https://infi-board.pages.dev/"
+        }
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "Home",
+            "item": "https://infi-board.pages.dev/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "Features & Classroom Guide",
+            "item": "https://infi-board.pages.dev/features/"
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+
+  <style>
+    :root {
+      --bg: #06080d;
+      --surface: rgba(15, 23, 42, 0.72);
+      --surface-strong: rgba(15, 23, 42, 0.92);
+      --border: rgba(148, 163, 184, 0.18);
+      --border-glow: rgba(56, 189, 248, 0.34);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --body: #cbd5e1;
+      --cyan: #38bdf8;
+      --blue: #2563eb;
+      --radius: 18px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html {
+      scroll-behavior: smooth;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 18% 0%, rgba(37, 99, 235, 0.22), transparent 42%),
+        radial-gradient(circle at 85% 10%, rgba(56, 189, 248, 0.16), transparent 38%),
+        linear-gradient(180deg, #06080d 0%, #0b1120 55%, #06080d 100%);
+      color: var(--body);
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a {
+      color: var(--cyan);
+      text-decoration: none;
+    }
+
+    a:hover, a:focus-visible {
+      text-decoration: underline;
+    }
+
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      background: rgba(6, 8, 13, 0.84);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .header-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .brand-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      color: var(--text);
+      text-decoration: none;
+    }
+
+    .brand-link img {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      display: block;
+    }
+
+    .brand-text strong {
+      display: block;
+      font-size: 16px;
+      letter-spacing: 0.4px;
+      color: var(--text);
+    }
+
+    .brand-text span {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      color: #93c5fd;
+      letter-spacing: 0.04em;
+    }
+
+    .header-nav {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .nav-link {
+      color: var(--body);
+      font-size: 14px;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 8px;
+    }
+
+    .nav-link:hover {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.06);
+      text-decoration: none;
+    }
+
+    .cta-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 18px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 800;
+      color: #ffffff;
+      background: linear-gradient(135deg, var(--blue), #0284c7);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      box-shadow: 0 8px 24px rgba(37, 99, 235, 0.35);
+      text-decoration: none;
+      transition: transform 140ms ease, box-shadow 140ms ease;
+    }
+
+    .cta-btn:hover, .cta-btn:focus-visible {
+      transform: translateY(-1px);
+      box-shadow: 0 12px 28px rgba(56, 189, 248, 0.4);
+      text-decoration: none;
+    }
+
+    .cta-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px 18px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+      text-decoration: none;
+    }
+
+    .cta-secondary:hover, .cta-secondary:focus-visible {
+      border-color: var(--border-glow);
+      background: rgba(56, 189, 248, 0.12);
+      text-decoration: none;
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 36px 20px 64px;
+    }
+
+    .breadcrumb {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 20px;
+    }
+
+    .hero {
+      padding: 36px 32px;
+      border-radius: 24px;
+      background: linear-gradient(160deg, rgba(15, 23, 42, 0.9), rgba(6, 8, 13, 0.88));
+      border: 1px solid var(--border-glow);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+      margin-bottom: 36px;
+    }
+
+    .eyebrow {
+      display: inline-block;
+      margin-bottom: 12px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #7dd3fc;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+
+    h1 {
+      margin: 0 0 14px;
+      font-size: clamp(28px, 4vw, 44px);
+      line-height: 1.15;
+      color: var(--text);
+      letter-spacing: -0.02em;
+    }
+
+    .hero p {
+      margin: 0 0 22px;
+      max-width: 780px;
+      font-size: 17px;
+      color: var(--body);
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+
+    .toc-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+    }
+
+    .toc-pill {
+      font-size: 13px;
+      font-weight: 600;
+      color: #bae6fd;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      padding: 5px 12px;
+      border-radius: 999px;
+    }
+
+    .toc-pill:hover {
+      border-color: var(--border-glow);
+      background: rgba(56, 189, 248, 0.12);
+      text-decoration: none;
+    }
+
+    .section {
+      margin-bottom: 34px;
+      padding: 28px;
+      border-radius: var(--radius);
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+
+    .section h2 {
+      margin: 0 0 12px;
+      font-size: clamp(21px, 2.5vw, 27px);
+      color: var(--text);
+    }
+
+    .section h3 {
+      margin: 18px 0 8px;
+      font-size: 17px;
+      color: #7dd3fc;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 14px;
+      margin-top: 16px;
+    }
+
+    .card {
+      padding: 16px 18px;
+      border-radius: 14px;
+      background: rgba(6, 8, 13, 0.65);
+      border: 1px solid var(--border);
+    }
+
+    .card strong {
+      display: block;
+      margin-bottom: 6px;
+      color: var(--text);
+      font-size: 15px;
+    }
+
+    .card p {
+      margin: 0;
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .tag-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      list-style: none;
+      padding: 0;
+      margin: 10px 0 0;
+    }
+
+    .tag-list li {
+      font-size: 13px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid var(--border);
+      color: #e2e8f0;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 14px;
+      font-size: 14px;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      color: #7dd3fc;
+      font-weight: 700;
+      background: rgba(6, 8, 13, 0.55);
+    }
+
+    kbd {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+    }
+
+    details {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      background: rgba(6, 8, 13, 0.55);
+      margin-top: 10px;
+    }
+
+    summary {
+      cursor: pointer;
+      font-weight: 700;
+      color: var(--text);
+      font-size: 15px;
+    }
+
+    details p {
+      margin: 10px 0 0;
+      color: var(--body);
+      font-size: 14px;
+    }
+
+    .site-footer {
+      border-top: 1px solid var(--border);
+      padding: 28px 20px 40px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .footer-links {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 18px;
+      margin-bottom: 12px;
+    }
+
+    @media (max-width: 640px) {
+      .hero, .section { padding: 20px; }
+      .container { padding: 24px 14px 48px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand-link" href="../">
+        <img src="../assets/icon-192.png" alt="INFI-BOARD Logo" width="40" height="40" />
+        <span class="brand-text">
+          <strong>INFI-BOARD</strong>
+          <span>A product of INFI-VERSE</span>
+        </span>
+      </a>
+      <nav class="header-nav" aria-label="Guide navigation">
+        <a class="nav-link" href="#overview">Overview</a>
+        <a class="nav-link" href="#brushes">Brushes</a>
+        <a class="nav-link" href="#shapes">41 Shapes</a>
+        <a class="nav-link" href="#tools">15 Tools</a>
+        <a class="nav-link" href="#shortcuts">Shortcuts</a>
+        <a class="nav-link" href="#faq">FAQ</a>
+        <a class="cta-btn" href="../">Launch Whiteboard</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      <a href="../">INFI-BOARD</a> &rsaquo; <span aria-current="page">Features &amp; Classroom Guide</span>
+    </nav>
+
+    <section class="hero">
+      <span class="eyebrow">Free · Offline PWA · Zero Build</span>
+      <h1>INFI-BOARD Features, Classroom Tools &amp; Smart Board Guide</h1>
+      <p>
+        INFI-BOARD by INFI-VERSE is a browser-native 60fps HTML5 digital whiteboard built for live teaching, PDF &amp; PowerPoint annotation, 3D geometry visualization, and interactive smart classrooms—with no installation fees, no accounts required, and full offline support.
+      </p>
+      <div class="hero-actions">
+        <a class="cta-btn" href="../">Open Interactive Whiteboard</a>
+        <a class="cta-secondary" href="https://github.com/soham809/INFI-BOARD" rel="noopener noreferrer" target="_blank">View Source on GitHub</a>
+      </div>
+      <div class="toc-pills" aria-label="Quick section links">
+        <a class="toc-pill" href="#overview">1. Hardware &amp; Overview</a>
+        <a class="toc-pill" href="#brushes">2. Drawing Studio</a>
+        <a class="toc-pill" href="#shapes">3. 41 Shapes &amp; 3D</a>
+        <a class="toc-pill" href="#pdf-pptx">4. PDF, PPTX &amp; Cloud</a>
+        <a class="toc-pill" href="#tools">5. 15 Classroom Tools</a>
+        <a class="toc-pill" href="#shortcuts">6. Shortcuts &amp; PWA</a>
+        <a class="toc-pill" href="#faq">7. FAQ</a>
+      </div>
+    </section>
+
+    <section class="section" id="overview">
+      <h2>1. Built for Interactive Flat Panels, Smart TVs &amp; Tablets</h2>
+      <p>
+        Engineered with pure HTML5 Canvas, CSS3, and Vanilla ES6+, INFI-BOARD uses a dual-canvas rendering pipeline that separates committed strokes from live 60fps pointer gestures. Automatic low-spec optimization keeps drawing responsive even on 2GB/4GB Android Interactive Flat Panels (IFPs).
+      </p>
+      <div class="grid">
+        <article class="card">
+          <strong>Interactive Flat Panels &amp; Smart TVs</strong>
+          <p>Multi-touch writing, palm rejection, Stylus-Only mode, Finger Writing toggle, and landscape fullscreen layout.</p>
+        </article>
+        <article class="card">
+          <strong>Tablets, iPads &amp; Stylus Laptops</strong>
+          <p>Predictive stroke trajectory reduces pen lag across Apple Pencil, Wacom, USI, and capacitive styluses.</p>
+        </article>
+        <article class="card">
+          <strong>Multi-Theme Classroom Boards</strong>
+          <p>Switch instantly between White Board, Green Chalkboard, Black Board, Ruled, Grid, Dot Grid, or Custom Image/Color backgrounds.</p>
+        </article>
+        <article class="card">
+          <strong>Smart Lasso &amp; Protected Eraser</strong>
+          <p>Ray-casting lasso selects strokes, shapes, text, and images with a floating transform editor and Ink-to-Text conversion.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="brushes">
+      <h2>2. Drawing &amp; Inking Studio (6 Brushes + Color Studio + Emoji Stamps)</h2>
+      <p>
+        Open the Paintbrush Studio from the bottom dock to customize stroke thickness (1px–46px), opacity (5%–100%), color, and brush physics without leaving your lesson.
+      </p>
+      <div class="grid">
+        <article class="card">
+          <strong>Smooth Pen</strong>
+          <p>Crisp, anti-aliased continuous digital ink with predictive tip smoothing for fast handwriting.</p>
+        </article>
+        <article class="card">
+          <strong>Flat Brush</strong>
+          <p>Calligraphic chisel-tip stroke with directional angle modulation for expressive headings and diagrams.</p>
+        </article>
+        <article class="card">
+          <strong>Marker / Highlighter</strong>
+          <p>Semi-transparent multiply-blend ink for emphasizing PDF passages, formulas, and textbook diagrams.</p>
+        </article>
+        <article class="card">
+          <strong>Chinese Calligraphy</strong>
+          <p>Sinusoidal pressure-style variation with tapered ink tails for smooth brushwork.</p>
+        </article>
+        <article class="card">
+          <strong>Blackboard Chalk</strong>
+          <p>Textured, stippled chalk grain designed specifically for Green Chalkboard and Black Board themes.</p>
+        </article>
+        <article class="card">
+          <strong>Laser Pointer</strong>
+          <p>Glowing presenter trail with an adjustable decay timer from 200ms to 4000ms.</p>
+        </article>
+      </div>
+      <h3>Color Studio &amp; Emoji Stamps</h3>
+      <p>
+        Includes 18 quick color swatches, an interactive HSV color wheel with live hex preview, a &ldquo;Pick from board&rdquo; eyedropper, and a built-in emoji sticker tray for classroom feedback.
+      </p>
+    </section>
+
+    <section class="section" id="shapes">
+      <h2>3. 41 Built-In Shapes &amp; 3D Geometry Primitives</h2>
+      <p>
+        Insert accurate geometric figures and connectors directly onto any slide. Shapes and media remain protected from accidental pen erasing.
+      </p>
+      <h3>16 2D Primitives</h3>
+      <ul class="tag-list">
+        <li>Rectangle</li><li>Rounded Rectangle</li><li>Square</li><li>Circle</li>
+        <li>Ellipse / Oval</li><li>Equilateral Triangle</li><li>Right Triangle</li><li>Diamond / Rhombus</li>
+        <li>Parallelogram</li><li>Trapezoid</li><li>Pentagon</li><li>Hexagon</li>
+        <li>Octagon</li><li>Star</li><li>Heart</li><li>Cross / Plus</li>
+      </ul>
+      <h3>12 3D Geometry Solids</h3>
+      <ul class="tag-list">
+        <li>Cube</li><li>Cuboid</li><li>Sphere</li><li>Hemisphere</li>
+        <li>Cylinder</li><li>Cone</li><li>Frustum</li><li>Square Pyramid</li>
+        <li>Tetrahedron</li><li>Triangular Prism</li><li>Hexagonal Prism</li><li>Octahedron</li>
+      </ul>
+      <h3>13 Lines &amp; Arrow Connectors</h3>
+      <ul class="tag-list">
+        <li>Straight Line</li><li>Arrow</li><li>Double Arrow</li><li>Dotted Line</li>
+        <li>Dotted Arrow</li><li>Dotted Double Arrow</li><li>Dashed Line</li><li>Dashed Arrow</li>
+        <li>Dashed Double Arrow</li><li>Curved Line</li><li>Curved Arrow</li><li>Step / Elbow Line</li>
+        <li>Dimension / Measure Line</li>
+      </ul>
+    </section>
+
+    <section class="section" id="pdf-pptx">
+      <h2>4. PDF &amp; PowerPoint Annotation, Export &amp; INFI-CLOUD</h2>
+      <div class="grid">
+        <article class="card">
+          <strong>Multi-Page PDF &amp; PPTX Import</strong>
+          <p>Open textbooks, worksheets, and .pptx slide decks directly in the browser with virtualized page caching for smooth navigation.</p>
+        </article>
+        <article class="card">
+          <strong>Rich Media &amp; Slide Navigator</strong>
+          <p>Embed local images, video, and audio onto slides; reorder, duplicate, or insert blank pages from the lazy-loaded PAGES sidebar.</p>
+        </article>
+        <article class="card">
+          <strong>Version History &amp; PDF Export</strong>
+          <p>Save named slide snapshots, preview previous versions, and flatten all annotations into a clean downloadable multi-page PDF.</p>
+        </article>
+        <article class="card">
+          <strong>Optional INFI-CLOUD Sync</strong>
+          <p>Self-hosted Cloudflare Pages Functions proxy supports authenticated one-click upload of annotated class PDFs.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="tools">
+      <h2>5. 15 Interactive Classroom Tools</h2>
+      <p>
+        Every teaching instrument launches from the sidebar Tools tab as a draggable, resizable floating widget right over your lesson slide:
+      </p>
+      <div class="grid">
+        <article class="card"><strong>Protractor</strong><p>Measure and demonstrate angles directly over geometry figures.</p></article>
+        <article class="card"><strong>Ruler</strong><p>Draggable and rotatable straightedge for accurate line work.</p></article>
+        <article class="card"><strong>Compass</strong><p>Construct circles, arcs, and geometric constructions on screen.</p></article>
+        <article class="card"><strong>Set-Square</strong><p>Draft perpendiculars and right-angle geometry diagrams.</p></article>
+        <article class="card"><strong>Math Graph Plotter</strong><p>Interactive multi-function coordinate graphing directly on the board.</p></article>
+        <article class="card"><strong>Scientific Calculator</strong><p>Full scientific calculator overlay for live problem solving.</p></article>
+        <article class="card"><strong>Spotlight Tool</strong><p>Highlight a movable focus region while dimming surrounding slide content.</p></article>
+        <article class="card"><strong>Screen Curtain</strong><p>Reveal slide solutions and quiz answers progressively.</p></article>
+        <article class="card"><strong>Magnifier Lens</strong><p>Zoom smoothly into dense PDF formulas and diagram details.</p></article>
+        <article class="card"><strong>QR Code Generator</strong><p>Generate scannable QR codes for homework links and resources.</p></article>
+        <article class="card"><strong>Timer / Stopwatch</strong><p>Classroom countdown timer and activity stopwatch widget.</p></article>
+        <article class="card"><strong>Sticky Notes</strong><p>Movable color reminder cards for formulas and class prompts.</p></article>
+        <article class="card"><strong>Dice / Randomizer</strong><p>Gamified classroom randomizer for student participation.</p></article>
+        <article class="card"><strong>Graph / Grid Overlay</strong><p>Toggleable coordinate grids for math and physics lessons.</p></article>
+        <article class="card"><strong>Web Search Browser</strong><p>Multi-tab mini browser to look up references and pin diagrams.</p></article>
+      </div>
+    </section>
+
+    <section class="section" id="shortcuts">
+      <h2>6. Keyboard Shortcuts &amp; Offline PWA Installation</h2>
+      <table aria-label="INFI-BOARD keyboard shortcuts">
+        <thead>
+          <tr>
+            <th>Shortcut</th>
+            <th>Action</th>
+            <th>Shortcut</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><kbd>Ctrl</kbd> + <kbd>Z</kbd> / <kbd>Cmd</kbd> + <kbd>Z</kbd></td>
+            <td>Undo last action</td>
+            <td><kbd>P</kbd></td>
+            <td>Switch to Pen</td>
+          </tr>
+          <tr>
+            <td><kbd>Ctrl</kbd> + <kbd>Y</kbd> / <kbd>Cmd</kbd> + <kbd>Y</kbd></td>
+            <td>Redo action</td>
+            <td><kbd>H</kbd></td>
+            <td>Switch to Highlighter</td>
+          </tr>
+          <tr>
+            <td><kbd>Ctrl</kbd> + <kbd>C</kbd> / <kbd>Cmd</kbd> + <kbd>C</kbd></td>
+            <td>Copy selected object(s)</td>
+            <td><kbd>E</kbd></td>
+            <td>Switch to Eraser</td>
+          </tr>
+          <tr>
+            <td><kbd>Ctrl</kbd> + <kbd>X</kbd> / <kbd>Cmd</kbd> + <kbd>X</kbd></td>
+            <td>Cut selected object(s)</td>
+            <td><kbd>L</kbd></td>
+            <td>Switch to Line tool</td>
+          </tr>
+          <tr>
+            <td><kbd>Ctrl</kbd> + <kbd>V</kbd> / <kbd>Cmd</kbd> + <kbd>V</kbd></td>
+            <td>Paste copied object(s)</td>
+            <td><kbd>F</kbd></td>
+            <td>Toggle Fullscreen</td>
+          </tr>
+          <tr>
+            <td><kbd>&larr;</kbd> / <kbd>&rarr;</kbd></td>
+            <td>Previous / Next slide</td>
+            <td><kbd>Esc</kbd></td>
+            <td>Close sidebar / Exit Draw Over Image</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>Install INFI-BOARD as an Offline PWA</h3>
+      <p>
+        Visit <a href="../">infi-board.pages.dev</a> in Chrome, Edge, or Brave and click <strong>Install App</strong> (or use the browser menu &rarr; <em>Install INFI-BOARD</em>). Its Service Worker precaches the app shell so you can launch classes, annotate PDFs, and use classroom tools even without internet access.
+      </p>
+    </section>
+
+    <section class="section" id="faq">
+      <h2>7. Frequently Asked Questions (FAQ)</h2>
+      <details open>
+        <summary>Does INFI-BOARD work completely offline?</summary>
+        <p>Yes. When installed or visited once over HTTPS, INFI-BOARD&rsquo;s Service Worker caches the core app shell and static assets so whiteboard drawing, classroom tools, and locally saved sessions work offline.</p>
+      </details>
+      <details>
+        <summary>What hardware and browsers are supported?</summary>
+        <p>INFI-BOARD runs in any modern Chromium, Firefox, or Safari browser on Windows, macOS, Linux, Android Interactive Flat Panels (IFPs), Android Smart TVs, and iPads—with automatic performance tuning for 2GB/4GB hardware.</p>
+      </details>
+      <details>
+        <summary>Are my PDFs, PowerPoint slides, and drawings kept private?</summary>
+        <p>Yes. By default, imported PDFs, `.pptx` files, and annotations stay locally inside your browser memory and local storage, with zero third-party ad trackers. Optional INFI-CLOUD sync only uploads when explicitly triggered by you.</p>
+      </details>
+      <details>
+        <summary>Can I export my annotated PDF or lesson notes?</summary>
+        <p>Yes. Use the Export PDF button in the bottom-right dock to flatten your ink, shapes, and text annotations across all slides into a single downloadable PDF.</p>
+      </details>
+      <details>
+        <summary>Is INFI-BOARD free and open source?</summary>
+        <p>Yes. INFI-BOARD is free to use and released under the MIT License on <a href="https://github.com/soham809/INFI-BOARD" rel="noopener noreferrer" target="_blank">GitHub</a>.</p>
+      </details>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-links">
+      <a href="https://infi-board.pages.dev/">INFI-BOARD Live App</a>
+      <a href="../">Launch Whiteboard</a>
+      <a href="https://github.com/soham809/INFI-BOARD" rel="noopener noreferrer" target="_blank">GitHub Repository</a>
+      <a href="../LICENSE">MIT License</a>
+    </div>
+    <div>Designed &amp; Created by Soham &middot; INFI-VERSE</div>
+  </footer>
+</body>
+</html>

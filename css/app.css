@@ -681,6 +681,9 @@ body {
   color: #fff;
   text-shadow: 0 0 10px rgba(56, 189, 248, 0.4);
 }
+h1.brand-name {
+  margin: 0;
+}
 
 .topbar {
   flex: 0 0 auto;
@@ -1252,7 +1255,8 @@ input[type="range"] {
   max-width: 720px;
 }
 
-.empty h1 {
+.empty h1,
+.empty h2 {
   margin: 0 0 8px;
   font-size: 38px;
 }
@@ -1261,6 +1265,18 @@ input[type="range"] {
   margin: 7px 0;
   color: #aeb8cc;
   line-height: 1.45;
+}
+
+.empty a {
+  color: #38bdf8;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.empty a:hover,
+.empty a:focus-visible {
+  color: #7dd3fc;
+  text-decoration: underline;
 }
 
 .hidden {
@@ -7921,4 +7937,58 @@ input[type="range"]::-webkit-slider-runnable-track {
   padding: 0 !important;
   position: static !important;
   transform: none !important;
+}
+
+/* Sidebar footer guide & GitHub links */
+.sidebar-footer,
+.pw-sidebar .pw-sidebar-footer {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-top: 1px solid rgba(196, 181, 253, 0.12);
+  background: rgba(9, 8, 13, 0.92);
+}
+
+.sidebar-guide-link {
+  flex: 1 1 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  padding: 4px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(56, 189, 248, 0.24);
+  background: rgba(56, 189, 248, 0.08);
+  color: #bae6fd;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.02em;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.sidebar-guide-link:hover,
+.sidebar-guide-link:focus-visible {
+  background: rgba(56, 189, 248, 0.18);
+  border-color: rgba(56, 189, 248, 0.5);
+  color: #f0f9ff;
+  outline: none;
+}
+
+.sidebar-guide-link.sidebar-github-link {
+  flex: 0 0 auto;
+  border-color: rgba(196, 181, 253, 0.2);
+  background: rgba(255, 255, 255, 0.04);
+  color: #e2e8f0;
+}
+
+.sidebar-guide-link.sidebar-github-link:hover,
+.sidebar-guide-link.sidebar-github-link:focus-visible {
+  background: rgba(167, 139, 250, 0.16);
+  border-color: rgba(196, 181, 253, 0.42);
+  color: #ffffff;
 }

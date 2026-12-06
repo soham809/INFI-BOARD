@@ -1,12 +1,17 @@
 // INFI-BOARD Service Worker - Optimized Cache Eviction & Offline Support
-const CACHE_NAME = 'infi-board-v10';
+const CACHE_NAME = 'infi-board-v11';
 const CDN_CACHE = 'infi-cdn-cache-v1';
 const MAX_CDN_ITEMS = 50; // Storage limit for CDN cache to prevent bloat on 2GB/4GB Android devices
 
 const PRECACHE_ASSETS = [
   './',
   './index.html',
+  './manifest.webmanifest',
+  './features/',
+  './features/index.html',
   './env.js',
+  './assets/icon-192.png',
+  './assets/icon-512.png',
   './assets/logo-512.png',
   './assets/logo-192.png',
   './assets/logo.png',
@@ -72,8 +77,18 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(event.request.url);
 
-  // Never cache Cloudflare Pages Functions / API proxy calls
-  if (url.origin === self.location.origin && url.pathname.startsWith('/api/')) {
+  // Never cache Cloudflare Pages Functions, SEO crawl files, internal docs/scripts, or error beacons
+  if (
+    url.origin === self.location.origin &&
+    (
+      url.pathname.startsWith('/api/') ||
+      url.pathname === '/robots.txt' ||
+      /^\/sitemap[^/]*\.xml$/i.test(url.pathname) ||
+      url.pathname.startsWith('/docs/') ||
+      url.pathname.startsWith('/scripts/') ||
+      url.pathname.startsWith('/__infi-runtime-errors__')
+    )
+  ) {
     return;
   }
 

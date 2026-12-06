@@ -5,9 +5,9 @@
 // ============================================
 // SERVICE WORKER: offline caching for APK
 // ============================================
-if ("serviceWorker" in navigator) {
+if ("serviceWorker" in navigator && window.location.protocol !== "file:") {
   window.addEventListener("load", () => {
-    // Only register if sw.js exists (APK builds will include it)
+    // Only register if sw.js exists (APK / http(s) builds include it)
     fetch("./sw.js", { method: "HEAD" })
       .then((r) => {
         // Registration can be refused outright (private/incognito-like profiles,
@@ -17790,8 +17790,8 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
   const pwaFallback = document.getElementById("pwaFallbackText");
   const pwaInstallUtilityBtn = document.getElementById("pwaInstallUtilityBtn");
 
-  const APP_ICON_PNG_192 = "assets/logo-192.png";
-  const APP_ICON_PNG_512 = "assets/logo-512.png";
+  const APP_ICON_PNG_192 = "assets/icon-192.png";
+  const APP_ICON_PNG_512 = "assets/icon-512.png";
 
   function syncInlineHeadIcons() {
     const iconLink = document.querySelector('link[rel="icon"]');
@@ -17809,18 +17809,28 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
 
   function registerInlineManifest() {
     // PWA manifest only makes sense when served over http(s). On file://
-    // (double-clicked from a folder like Downloads), Chrome cannot resolve
-    // start_url/scope against a blob: manifest and logs "invalid URL"
-    // warnings plus a blocked "Unsafe attempt to load ... file:" error.
-    // Skip manifest registration entirely in that case â€” it's harmless to
-    // skip, and it removes those console warnings/errors completely.
-    if (window.location.protocol === "file:") return;
+    // (double-clicked from a folder like Downloads), remove any static
+    // manifest link and skip blob: manifest registration to avoid console warnings.
+    if (window.location.protocol === "file:") {
+      document.querySelectorAll('link[rel="manifest"]').forEach((el) => el.remove());
+      return;
+    }
+
+    const existingLink =
+      document.getElementById("staticManifestLink") ||
+      document.querySelector('link[rel="manifest"]');
+    const existingHref = existingLink?.getAttribute("href") || "";
+    if (existingLink && existingHref && !existingHref.startsWith("blob:")) {
+      return;
+    }
+
     const manifest = {
-      name: "INFI-BOARD",
+      name: "INFI-BOARD — Smart Digital Whiteboard & PDF Annotation",
       short_name: "INFI-BOARD",
-      description: "Smart board PDF teaching and annotation app",
-      start_url: ".",
-      scope: ".",
+      description:
+        "Offline-ready 60fps HTML5 digital whiteboard for classroom teaching, PDF & PowerPoint annotation, 3D geometry, and smart boards.",
+      start_url: "/",
+      scope: "/",
       display: "fullscreen",
       background_color: "#06080d",
       theme_color: "#06080d",
@@ -17853,15 +17863,12 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
         type: "application/manifest+json",
       }),
     );
-    let link =
-      document.getElementById("dynamicManifestLink") ||
-      document.querySelector('link[rel="manifest"]');
-    if (!link) {
-      link = document.createElement("link");
-      link.rel = "manifest";
+    const link = existingLink || document.createElement("link");
+    link.rel = "manifest";
+    link.href = blobUrl;
+    if (!link.parentNode) {
       document.head.appendChild(link);
     }
-    link.href = blobUrl;
   }
 
   function isPwaStandalone() {
@@ -17887,15 +17894,12 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
   registerInlineManifest();
 
   function noteSingleFileOfflineLimit() {
-    // Service workers require http(s). On file:// this API is either
-    // unavailable or registration rejects â€” either way we skip silently
-    // so it never shows an error or affects app functionality.
-    // True browser-level offline caching needs a service worker script URL.
-    // This build is intentionally one physical file, so it does not create
-    // or register a separate service worker script. Classrooms, PDFs, annotations,
-    // history, and emergency snapshots still persist locally.
+    // Service workers require http(s). On file://, offline Service Worker
+    // caching is unavailable, while local sessions, PDFs, annotations, and
+    // history still persist locally in browser storage.
+    if (window.location.protocol !== "file:") return;
     console.info(
-      "INFI-BOARD single-file PWA: service worker caching is disabled to keep the project as index.html only.",
+      "INFI-BOARD file:// mode: Service Worker caching requires http(s); local session persistence remains active.",
     );
   }
   noteSingleFileOfflineLimit();

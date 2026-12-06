@@ -1,0 +1,25 @@
+{
+  "name": "INFI-BOARD — Smart Digital Whiteboard & PDF Annotation",
+  "short_name": "INFI-BOARD",
+  "description": "Offline-ready 60fps HTML5 digital whiteboard for classroom teaching, PDF & PowerPoint annotation, 3D geometry, and smart boards.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "lang": "en",
+  "display": "standalone",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#06080d",
+  "theme_color": "#06080d",
+  "categories": ["education", "productivity", "utilities"],
+  "icons": [
+    { "src": "/assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    { "src": "/assets/screenshot-wide.png", "sizes": "1280x720", "type": "image/png", "form_factor": "wide", "label": "INFI-BOARD whiteboard with PDF annotation" },
+    { "src": "/assets/screenshot-narrow.png", "sizes": "720x1280", "type": "image/png", "form_factor": "narrow", "label": "INFI-BOARD on mobile" }
+  ]
+}
+
