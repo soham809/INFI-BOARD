@@ -1772,7 +1772,6 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
     pushAnnotation(stickerObj);
     strokesBaseValid = false;
     drawAnnotations();
-    if (typeof playSound === "function") playSound("add_image");
     setStatus(`Emoji added: ${emojiChar}`);
   }
 
@@ -1940,11 +1939,6 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
     if (width < 0.015 && height < 0.015) return stroke;
 
     if (startEndDist / totalLength > 0.88) {
-      if (typeof playSound === "function") {
-        try {
-          playSound("pop");
-        } catch (e) {}
-      }
       setStatus("🪄 Converted to Straight Line");
       return {
         id: stroke.id || createId("line"),
@@ -1990,11 +1984,6 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
       const fillRatio = filledArea / Math.max(0.000001, width * height);
 
       if (fillRatio > 0.3 && fillRatio < 0.48) {
-        if (typeof playSound === "function") {
-          try {
-            playSound("pop");
-          } catch (e) {}
-        }
         setStatus("🪄 Converted to Triangle");
         return {
           id: stroke.id || createId("shape"),
@@ -2011,11 +2000,6 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
       }
 
       if (distVariance < 0.14) {
-        if (typeof playSound === "function") {
-          try {
-            playSound("pop");
-          } catch (e) {}
-        }
         const shapeType = Math.abs(aspect - 1) < 0.25 ? "circle" : "ellipse";
         setStatus(
           `🪄 Converted to ${shapeType === "circle" ? "Perfect Circle" : "Ellipse"}`,
@@ -2033,11 +2017,6 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
           sharpness: stroke.sharpness,
         };
       } else {
-        if (typeof playSound === "function") {
-          try {
-            playSound("pop");
-          } catch (e) {}
-        }
         setStatus("🪄 Converted to Rectangle");
         return {
           id: stroke.id || createId("shape"),
@@ -2078,11 +2057,6 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
       renderThumbnailsSoon();
       autoSaveLight("Clear slide");
       setStatus("🗑️ Slide cleared");
-      if (typeof playSound === "function") {
-        try {
-          playSound("pop");
-        } catch (e) {}
-      }
     } else {
       setStatus("Slide is already empty");
     }
@@ -3630,10 +3604,6 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
    * Central tool-setter â€” always use this instead of setting currentTool directly.
    * Handles all cleanup, cursor update, and UI state.
    */
-  /* ============================================
-       WEB AUDIO API SFX SYNTHESIZER ENGINE
-       ============================================ */
-
   // Keep lineSettings.opacity in sync with shapeSettings.opacity after every
   // tool change so the unified stroke opacity slider in #shapePopover stays
   // accurate for lines too.
@@ -3643,80 +3613,6 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
     lineSettings.opacity = shapeSettings.opacity;
     return result;
   };
-
-  let audioCtx = null;
-  let sfxEnabled = true;
-
-  function getAudioContext() {
-    if (!audioCtx) {
-      const AudioContextClass =
-        window.AudioContext || window.webkitAudioContext;
-      if (AudioContextClass) audioCtx = new AudioContextClass();
-    }
-    if (audioCtx && audioCtx.state === "suspended") {
-      audioCtx.resume();
-    }
-    return audioCtx;
-  }
-
-  function playSound(type) {
-    if (!sfxEnabled) return;
-    try {
-      const ctx = getAudioContext();
-      if (!ctx) return;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-
-      const now = ctx.currentTime;
-
-      if (type === "click") {
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(600, now);
-        osc.frequency.exponentialRampToValueAtTime(200, now + 0.05);
-        gain.gain.setValueAtTime(0.12, now);
-        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.05);
-        osc.start(now);
-        osc.stop(now + 0.05);
-      } else if (type === "tool") {
-        osc.type = "triangle";
-        osc.frequency.setValueAtTime(440, now);
-        osc.frequency.exponentialRampToValueAtTime(880, now + 0.08);
-        gain.gain.setValueAtTime(0.15, now);
-        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
-        osc.start(now);
-        osc.stop(now + 0.08);
-      } else if (type === "add_image") {
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(523.25, now); // C5
-        osc.frequency.setValueAtTime(659.25, now + 0.06); // E5
-        osc.frequency.setValueAtTime(783.99, now + 0.12); // G5
-        gain.gain.setValueAtTime(0.18, now);
-        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.22);
-        osc.start(now);
-        osc.stop(now + 0.22);
-      } else if (type === "open_window") {
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(300, now);
-        osc.frequency.exponentialRampToValueAtTime(600, now + 0.12);
-        gain.gain.setValueAtTime(0.1, now);
-        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
-        osc.start(now);
-        osc.stop(now + 0.12);
-      } else if (type === "delete") {
-        osc.type = "sawtooth";
-        osc.frequency.setValueAtTime(220, now);
-        osc.frequency.exponentialRampToValueAtTime(80, now + 0.1);
-        gain.gain.setValueAtTime(0.12, now);
-        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
-        osc.start(now);
-        osc.stop(now + 0.1);
-      }
-    } catch (e) {
-      console.warn("SFX error:", e);
-    }
-  }
 
   /* ============================================
        1. SMART SHAPE AUTO-SMOOTH (INK TO VECTOR SHAPE)
@@ -3818,7 +3714,6 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
   }
 
   function setTool(toolName) {
-    playSound("tool");
     const leavingSelect = currentTool === "select" && toolName !== "select";
     currentTool = toolName;
     if (leavingSelect) {
@@ -4039,6 +3934,8 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
     if (infiCloudProxyStatus !== true) {
       if (status && status.authConfigured === false) {
         showStatusToast("INFI_CLOUD_API_KEY is not configured on the server");
+      } else {
+        showStatusToast("INFI-CLOUD is unavailable on this local server");
       }
       return false;
     }
@@ -9807,7 +9704,6 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
     strokesBaseValid = false;
     drawAnnotations();
     openObjectEditor();
-    if (typeof playSound === "function") playSound("add_image");
     setStatus("✂️ Region extracted as movable sticker (& copied!)");
   }
 
@@ -10301,11 +10197,11 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
   viewer.addEventListener(
     "wheel",
     (event) => {
-      if (!event.ctrlKey) return; // plain scroll — leave untouched
       if (isZoomLocked) {
         event.preventDefault();
         return;
       }
+      if (!event.ctrlKey) return; // plain scroll — leave untouched
       if (!currentItem()) return;
       event.preventDefault();
 
@@ -12158,7 +12054,6 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
     if (action === "paste") pasteCopiedObjects();
     if (action === "duplicate") duplicateSelectedObjects();
     if (action === "delete") {
-      playSound("delete");
       deleteSelectedObjects();
     }
     if (action === "ink-to-text") {
@@ -14975,7 +14870,6 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
     selectedObjectIds = [];
     closeObjectEditor();
     pushAnnotation(textObj);
-    playSound("pop");
     setStatus(
       `Converted ${removed.length} stroke${removed.length === 1 ? "" : "s"} to text`,
     );
@@ -15068,11 +14962,6 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
       ) {
         setTool("pen");
       }
-      if (typeof playSound === "function") {
-        try {
-          playSound("pop");
-        } catch (e) {}
-      }
     }
   }
   window.toggleDrawOverImageMode = toggleDrawOverImageMode;
@@ -15099,7 +14988,6 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
     typeof hitTestObject === "function" ? hitTestObject : null;
 
   function openWebBrowser() {
-    playSound("open_window");
     if (webBrowserWidget) {
       webBrowserWidget.style.display =
         webBrowserWidget.style.display === "none" ? "flex" : "none";
@@ -15400,7 +15288,6 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
         if (realImg) {
           addImageToCurrentSlide(realImg);
           setStatus(`INFI-BOARD: Diagram for "${topic}" added to slide!`);
-          playSound("add_image");
         } else {
           setStatus(
             `Could not find image for "${topic}". Try a more specific search term.`,
@@ -15627,7 +15514,6 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
         const dataUrl = canvas.toDataURL("image/png");
         addImageToCurrentSlide(dataUrl);
         setStatus("Desmos Math Graph inserted to slide!");
-        playSound("add_image");
       }
     };
 
@@ -15743,7 +15629,6 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
     if (toggleKeypadBtn && keypadDrawer) {
       toggleKeypadBtn.onclick = () => {
         keypadDrawer.classList.toggle("hidden");
-        playSound("tool");
       };
     }
 
@@ -15771,7 +15656,6 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
           inp.focus();
 
           inp.dispatchEvent(new Event("input"));
-          playSound("click");
         };
       });
 
@@ -15791,7 +15675,6 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
           inp.focus();
           inp.dispatchEvent(new Event("input"));
         }
-        playSound("click");
       };
     }
 
@@ -15803,7 +15686,6 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
         inp.value = "y = ";
         inp.focus();
         inp.dispatchEvent(new Event("input"));
-        playSound("delete");
       };
     }
 
@@ -16637,36 +16519,75 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
   document.getElementById("removeAllSlidesBtn").onclick = () =>
     deleteAllSlides();
 
+  async function applyZoomDelta(delta) {
+    if (isZoomLocked || !currentItem()) return;
+    const viewerRect = viewer.getBoundingClientRect();
+    const midX = viewerRect.left + viewerRect.width / 2;
+    const midY = viewerRect.top + viewerRect.height / 2;
+    const targetEl = drawCanvas || stage;
+    const rectBefore = targetEl.getBoundingClientRect();
+    const fracX = rectBefore.width
+      ? (midX - rectBefore.left) / rectBefore.width
+      : 0.5;
+    const fracY = rectBefore.height
+      ? (midY - rectBefore.top) / rectBefore.height
+      : 0.5;
+
+    zoom = clampZoom(zoom + delta);
+    await renderCurrentPage();
+
+    const rectAfter = targetEl.getBoundingClientRect();
+    const actualX = rectAfter.left + fracX * rectAfter.width;
+    const actualY = rectAfter.top + fracY * rectAfter.height;
+    viewer.scrollLeft += actualX - midX;
+    viewer.scrollTop += actualY - midY;
+    await saveClassSession({ silent: true, flushLocal: true });
+  }
+
   if (document.getElementById("zoomInBtn"))
-    document.getElementById("zoomInBtn").onclick = async () => {
-      if (isZoomLocked) return;
-      const focal = getZoomFocalPoint();
-      zoom = clampZoom(zoom + 0.15);
-      await zoomAtClientPoint(focal.x, focal.y);
-    };
+    document.getElementById("zoomInBtn").onclick = () => applyZoomDelta(0.15);
 
   if (document.getElementById("zoomOutBtn"))
-    document.getElementById("zoomOutBtn").onclick = async () => {
-      if (isZoomLocked) return;
-      const focal = getZoomFocalPoint();
-      zoom = clampZoom(zoom - 0.15);
-      await zoomAtClientPoint(focal.x, focal.y);
-    };
+    document.getElementById("zoomOutBtn").onclick = () => applyZoomDelta(-0.15);
+
+  let lockedScrollLeft = 0;
+  let lockedScrollTop = 0;
+
+  viewer.addEventListener("scroll", () => {
+    if (!isZoomLocked) return;
+    if (viewer.scrollLeft !== lockedScrollLeft) {
+      viewer.scrollLeft = lockedScrollLeft;
+    }
+    if (viewer.scrollTop !== lockedScrollTop) {
+      viewer.scrollTop = lockedScrollTop;
+    }
+  });
 
   const zoomLockBtn = document.getElementById("zoomLockBtn");
   if (zoomLockBtn) {
     zoomLockBtn.onclick = () => {
       isZoomLocked = !isZoomLocked;
       if (isZoomLocked) {
+        lockedScrollLeft = viewer.scrollLeft;
+        lockedScrollTop = viewer.scrollTop;
         zoomLockBtn.classList.add("active");
+        zoomLockBtn.setAttribute("aria-pressed", "true");
+        zoomLockBtn.title = "Unlock Screen";
+        viewer.classList.add("zoom-locked");
+        viewer.scrollLeft = lockedScrollLeft;
+        viewer.scrollTop = lockedScrollTop;
       } else {
         zoomLockBtn.classList.remove("active");
+        zoomLockBtn.setAttribute("aria-pressed", "false");
+        zoomLockBtn.title = "Lock Screen";
+        viewer.classList.remove("zoom-locked");
       }
     };
   }
 
   if (document.getElementById("fitScreenBtn"))
     document.getElementById("fitScreenBtn").onclick = async () => {
+      if (isZoomLocked) return;
       fitMode = "screen";
       zoom = 1;
       await renderCurrentPage();
@@ -16675,6 +16596,7 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
 
   if (document.getElementById("fitWidthBtn"))
     document.getElementById("fitWidthBtn").onclick = async () => {
+      if (isZoomLocked) return;
       fitMode = "width";
       zoom = 1;
       await renderCurrentPage();
@@ -16833,6 +16755,8 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
       try {
         await saveClassSession({ silent: true, flushLocal: true });
         await uploadBoardToInfiCloud();
+      } catch (err) {
+        showStatusToast("Cloud upload failed: " + (err?.message || err));
       } finally {
         saveInfiCloudDockBtn.classList.remove("is-saving");
       }
@@ -17194,7 +17118,6 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
       sizeRatio: 0.002,
     };
 
-    playSound("add_image");
     pageStrokes().push(mediaStroke);
     pushEditHistory([{ id: mediaStroke.id, stroke: null }], "Media added");
     setTool("select");
@@ -17243,7 +17166,6 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
         sizeRatio: 0.002,
       };
 
-      playSound("add_image");
       const strokes = pageStrokes();
       strokes.push(imageStroke);
 
@@ -18521,6 +18443,7 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
     if (infiCloudUploadBusy) return;
     if (!pageItems.length) {
       setStatus("Nothing on the board to upload");
+      showStatusToast("Nothing on the board to upload");
       return;
     }
     if (!(await ensureInfiCloudProxyAuth())) {

@@ -7888,19 +7888,28 @@ input[type="range"]::-webkit-slider-runnable-track {
 /* ---- Bug 1: PDF touches all four screen corners (no white/black border) ---- */
 #viewer.viewer,
 #viewer {
+  display: flex !important;
   width: 100vw !important;
   height: 100vh !important;
   margin: 0 !important;
   padding: 0 !important;
   border: none !important;
   background: #000000 !important;
+  overflow: auto !important;
+  scrollbar-width: none;
+}
+#viewer::-webkit-scrollbar {
+  display: none;
+}
+#viewer.zoom-locked {
   overflow: hidden !important;
+  overscroll-behavior: none !important;
+  touch-action: none !important;
 }
 #stage.stage,
 #stage {
-  width: 100vw !important;
-  height: 100vh !important;
-  margin: 0 !important;
+  flex: 0 0 auto;
+  margin: auto !important;
   padding: 0 !important;
   border: none !important;
   border-radius: 0 !important;
