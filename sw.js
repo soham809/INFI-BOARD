@@ -1,5 +1,5 @@
 // INFI-BOARD Service Worker - Optimized Cache Eviction & Offline Support
-const CACHE_NAME = 'infi-board-v28';
+const CACHE_NAME = 'infi-board-v29';
 const CDN_CACHE = 'infi-cdn-cache-v1';
 const MAX_CDN_ITEMS = 50; // Storage limit for CDN cache to prevent bloat on 2GB/4GB Android devices
 
@@ -24,11 +24,11 @@ const PRECACHE_ASSETS = [
   './assets/icons/flat-marker.png',
   './assets/icons/emoji-pen.png',
   './assets/icons/laser-pen.png',
-  './css/performance.css?v=28',
-  './css/app.css?v=28',
+  './css/performance.css?v=29',
+  './css/app.css?v=29',
   './css/onboarding.css',
   './css/animations.css',
-  './js/app.js?v=28',
+  './js/app.js?v=29',
   './js/utils/constants.js',
   './js/utils/helpers.js',
   './js/utils/storage.js',

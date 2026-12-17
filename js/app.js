@@ -1212,6 +1212,13 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
   let lastZoomFocalClientPoint = null;
   const backgroundImageCache = new Map();
   let selectedObjectIds = [];
+  let tempSelectedShape = null;
+  let tempSelectTimer = null;
+  let tempSelectExpiresAt = 0;
+  let tempSelectRemainingMs = 5000;
+  let tempSelectPaused = false;
+  let tempSelectCueRaf = 0;
+  let interactionMode = "idle"; // "idle" | "draw" | "move" | "resize"
   let copiedObjectBundle = null;
   let objectEditorEl = null;
   let selectionTransform = null;
@@ -2463,6 +2470,7 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
   // 🗑️ CLEAR SLIDE FEATURE (INSIDE ERASER MENU)
   // ============================================
   function clearCurrentSlideContent() {
+    clearTempSelection(false);
     const pageId = currentPageId();
     if (!pageId) return;
 
@@ -4244,6 +4252,9 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
   }
 
   function setTool(toolName) {
+    if (currentTool !== toolName) {
+      clearTempSelection(false);
+    }
     const leavingSelect = currentTool === "select" && toolName !== "select";
     currentTool = toolName;
     if (leavingSelect) {
@@ -4256,6 +4267,7 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
   }
 
   function setActiveDrawTool(tool) {
+    clearTempSelection(false);
     const leavingSelect = currentTool === "select";
     activeDrawTool = tool;
     currentTool = tool;
@@ -8043,7 +8055,268 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
     openObjectEditor();
   }
 
+  function isShapeOrLineTool(tool = currentTool) {
+    return tool === "shape" || tool === "line" || tool === "compass";
+  }
+
+  function getTempSelectedShape() {
+    if (!tempSelectedShape || !tempSelectedShape.id) return null;
+    const match = pageStrokes().find((s) => s.id === tempSelectedShape.id);
+    if (!match) {
+      tempSelectedShape = null;
+      return null;
+    }
+    tempSelectedShape = match;
+    return match;
+  }
+
+  function isTempSelectionActive() {
+    if (!isShapeOrLineTool()) return false;
+    const shape = getTempSelectedShape();
+    return Boolean(shape && selectedObjectIds.includes(shape.id));
+  }
+
+  function stopTempSelectCueLoop() {
+    if (tempSelectCueRaf) {
+      cancelAnimationFrame(tempSelectCueRaf);
+      tempSelectCueRaf = 0;
+    }
+  }
+
+  function stepTempSelectCue() {
+    tempSelectCueRaf = 0;
+    if (!isTempSelectionActive() || tempSelectPaused) return;
+    drawAnnotations();
+    if (isTempSelectionActive() && !tempSelectPaused) {
+      tempSelectCueRaf = requestAnimationFrame(stepTempSelectCue);
+    }
+  }
+
+  function pauseTempSelectTimer() {
+    if (tempSelectTimer) {
+      clearTimeout(tempSelectTimer);
+      tempSelectTimer = null;
+    }
+    if (tempSelectExpiresAt > 0 && !tempSelectPaused) {
+      tempSelectRemainingMs = Math.max(200, tempSelectExpiresAt - Date.now());
+    }
+    tempSelectPaused = true;
+    stopTempSelectCueLoop();
+    if (isTempSelectionActive()) drawAnnotations();
+  }
+
+  function startTempSelectTimer(durationMs = 5000) {
+    if (tempSelectTimer) {
+      clearTimeout(tempSelectTimer);
+      tempSelectTimer = null;
+    }
+    stopTempSelectCueLoop();
+    if (!isTempSelectionActive()) return;
+    tempSelectPaused = false;
+    tempSelectRemainingMs = durationMs;
+    tempSelectExpiresAt = Date.now() + durationMs;
+    tempSelectTimer = setTimeout(() => {
+      tempSelectTimer = null;
+      if (interactionMode === "idle" && isTempSelectionActive()) {
+        clearTempSelection(true);
+      }
+    }, durationMs);
+    tempSelectCueRaf = requestAnimationFrame(stepTempSelectCue);
+  }
+
+  function clearTempSelection(redraw = true) {
+    if (tempSelectTimer) {
+      clearTimeout(tempSelectTimer);
+      tempSelectTimer = null;
+    }
+    stopTempSelectCueLoop();
+    tempSelectExpiresAt = 0;
+    tempSelectRemainingMs = 5000;
+    tempSelectPaused = false;
+    const hadTemp = Boolean(tempSelectedShape);
+    const prevId = tempSelectedShape?.id;
+    tempSelectedShape = null;
+    if (interactionMode === "move" || interactionMode === "resize") {
+      interactionMode = "idle";
+    }
+    if (hadTemp) {
+      if (currentTool !== "select") {
+        selectedObjectIds = [];
+        selectionTransform = null;
+        selectionPath = null;
+        closeObjectEditor();
+      } else if (prevId) {
+        selectedObjectIds = selectedObjectIds.filter((id) => id !== prevId);
+        if (!selectedObjectIds.length) closeObjectEditor();
+      }
+      if (redraw) drawAnnotations();
+    }
+  }
+
+  function activateTempSelectionForShape(shape) {
+    if (!shape || !shape.id || !isShapeOrLineTool()) return;
+    clearTempSelection(false);
+    tempSelectedShape = shape;
+    selectedObjectIds = [shape.id];
+    interactionMode = "idle";
+    openObjectEditor();
+    positionObjectEditor();
+    startTempSelectTimer(5000);
+    drawAnnotations();
+  }
+
+  function isPointOnTempSelectedShapeForMove(shape, point) {
+    if (!shape || !point) return false;
+    const viewW = Math.max(1, drawCanvas.clientWidth);
+    const viewH = Math.max(1, drawCanvas.clientHeight);
+    const tolPx = 13;
+    const tolNorm = tolPx / Math.max(1, Math.min(viewW, viewH));
+
+    // If the shape is filled (or an image/label), interior dragging moves it directly
+    if (
+      shape.kind === "image" ||
+      hasObjectFill(shape) ||
+      shape.label
+    ) {
+      const localPt = localizeErasePoint(shape, point, viewW, viewH);
+      const b = getObjectBounds(shape, viewW, viewH);
+      if (!b) return false;
+      const pad = 6;
+      const lx = localPt.x * viewW;
+      const ly = localPt.y * viewH;
+      return (
+        lx >= b.x - pad &&
+        lx <= b.x + b.width + pad &&
+        ly >= b.y - pad &&
+        ly <= b.y + b.height + pad
+      );
+    }
+
+    // Hollow / unfilled shape: ONLY perimeter/stroke moves it so empty interior draws nested shapes!
+    if (shape.start && shape.end) {
+      const localPt = localizeErasePoint(shape, point, viewW, viewH);
+      const px = localPt.x * viewW;
+      const py = localPt.y * viewH;
+      const r = normalizedRect(shape, viewW, viewH);
+      const x1 = r.x;
+      const y1 = r.y;
+      const x2 = r.x + r.width;
+      const y2 = r.y + r.height;
+      const cx = (x1 + x2) / 2;
+      const cy = (y1 + y2) / 2;
+      const strokeTol = Math.max(tolPx, getObjectStrokeWidthPx(shape, viewW) * 0.7 + 8);
+      const s = shape.shape;
+
+      const distSegPx = (p, a, b) => {
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        if (dx === 0 && dy === 0) return Math.hypot(p.x - a.x, p.y - a.y);
+        const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy)));
+        return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+      };
+      const nearPoly = (pts) => {
+        for (let i = 0; i < pts.length; i++) {
+          if (distSegPx({ x: px, y: py }, pts[i], pts[(i + 1) % pts.length]) <= strokeTol) {
+            return true;
+          }
+        }
+        return false;
+      };
+
+      if (shape.kind === "line" || s === "line" || s === "arrow") {
+        return distSegPx({ x: px, y: py }, r.a, r.b) <= strokeTol;
+      }
+      if (s === "circle" || s === "ellipse") {
+        const rx = Math.max(4, (s === "circle" ? Math.min(r.width, r.height) : r.width) / 2);
+        const ry = Math.max(4, (s === "circle" ? Math.min(r.width, r.height) : r.height) / 2);
+        const ecx = s === "circle" ? x1 + rx : cx;
+        const ecy = s === "circle" ? y1 + ry : cy;
+        const k = Math.hypot((px - ecx) / rx, (py - ecy) / ry);
+        if (k < 0.01) return false;
+        const approxEdgeDist = Math.abs(k - 1) * Math.hypot((px - ecx) / k, (py - ecy) / k);
+        return approxEdgeDist <= strokeTol;
+      }
+      if (s === "triangle") {
+        return nearPoly([
+          { x: cx, y: y1 },
+          { x: x2, y: y2 },
+          { x: x1, y: y2 },
+        ]);
+      }
+      if (s === "rightTriangle") {
+        return nearPoly([
+          { x: x1, y: y1 },
+          { x: x2, y: y2 },
+          { x: x1, y: y2 },
+        ]);
+      }
+      if (s === "diamond" || s === "rhombus") {
+        return nearPoly([
+          { x: cx, y: y1 },
+          { x: x2, y: cy },
+          { x: cx, y: y2 },
+          { x: x1, y: cy },
+        ]);
+      }
+      if (s === "parallelogram") {
+        const off = r.width * 0.22;
+        return nearPoly([
+          { x: x1 + off, y: y1 },
+          { x: x2, y: y1 },
+          { x: x2 - off, y: y2 },
+          { x: x1, y: y2 },
+        ]);
+      }
+      if (s === "trapezoid") {
+        const off = r.width * 0.2;
+        return nearPoly([
+          { x: x1 + off, y: y1 },
+          { x: x2 - off, y: y1 },
+          { x: x2, y: y2 },
+          { x: x1, y: y2 },
+        ]);
+      }
+      if (s === "pentagon" || s === "polygon" || s === "hexagon" || s === "octagon") {
+        const sides = s === "pentagon" ? 5 : s === "octagon" ? 8 : 6;
+        const startA = s === "octagon" ? -Math.PI / 8 : -Math.PI / 2;
+        const pts = [];
+        for (let i = 0; i < sides; i++) {
+          const a = startA + (i * Math.PI * 2) / sides;
+          pts.push({ x: cx + Math.cos(a) * (r.width / 2), y: cy + Math.sin(a) * (r.height / 2) });
+        }
+        return nearPoly(pts);
+      }
+      if (s === "star") {
+        const pts = [];
+        for (let i = 0; i < 10; i++) {
+          const a = -Math.PI / 2 + (i * Math.PI) / 5;
+          const rx = (i % 2 === 0 ? 0.5 : 0.21) * r.width;
+          const ry = (i % 2 === 0 ? 0.5 : 0.21) * r.height;
+          pts.push({ x: cx + Math.cos(a) * rx, y: cy + Math.sin(a) * ry });
+        }
+        return nearPoly(pts);
+      }
+      if (s === "rectangle" || s === "square" || s === "roundedRect") {
+        const rw = s === "square" ? Math.min(r.width, r.height) : r.width;
+        const rh = s === "square" ? Math.min(r.width, r.height) : r.height;
+        return nearPoly([
+          { x: x1, y: y1 },
+          { x: x1 + rw, y: y1 },
+          { x: x1 + rw, y: y1 + rh },
+          { x: x1, y: y1 + rh },
+        ]);
+      }
+      // For complex 2D/3D shapes (heart/cross/cube/sphere/cylinder/cone/etc.) test perimeter band of rect
+      const inOuter = px >= x1 - strokeTol && px <= x2 + strokeTol && py >= y1 - strokeTol && py <= y2 + strokeTol;
+      const inInner = px >= x1 + strokeTol && px <= x2 - strokeTol && py >= y1 + strokeTol && py <= y2 - strokeTol;
+      return inOuter && !inInner;
+    }
+
+    return strokeHitTest(shape, point, tolNorm);
+  }
+
   function clearSelection(closeEditor = true) {
+    clearTempSelection(false);
     selectedObjectIds = [];
     selectionTransform = null;
     selectionPath = null;
@@ -8054,6 +8327,9 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
   function syncSelectionWithPage() {
     const ids = new Set(pageStrokes().map((stroke) => stroke.id));
     selectedObjectIds = selectedObjectIds.filter((id) => ids.has(id));
+    if (tempSelectedShape && !ids.has(tempSelectedShape.id)) {
+      clearTempSelection(false);
+    }
     if (!selectedObjectIds.length) closeObjectEditor();
   }
 
@@ -8411,7 +8687,25 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
     const height = bounds.height + pad * 2;
     const handles = getSelectionHandles({ x, y, width, height });
 
+    const tempActive = isTempSelectionActive();
+    let overlayAlpha = 1;
+    let remainingFrac = 1;
+    if (tempActive) {
+      if (tempSelectPaused) {
+        remainingFrac = Math.max(0, Math.min(1, tempSelectRemainingMs / 5000));
+      } else if (tempSelectExpiresAt > 0) {
+        const remainingMs = Math.max(0, tempSelectExpiresAt - Date.now());
+        remainingFrac = Math.max(0, Math.min(1, remainingMs / 5000));
+        if (remainingMs < 1000) {
+          overlayAlpha = 0.3 + 0.7 * (remainingMs / 1000);
+        }
+      }
+    }
+
     ctx.save();
+    if (tempActive) {
+      ctx.globalAlpha = overlayAlpha;
+    }
 
     // 1. Smart Magnet Alignment Guides when moving
     if (activeAlignmentGuides.v !== null || activeAlignmentGuides.h !== null) {
@@ -8440,6 +8734,20 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
     ctx.setLineDash([6, 4]);
     ctx.strokeRect(x, y, width, height);
     ctx.setLineDash([]);
+
+    // 2a. Subtle top countdown bar while temporary post-draw selection is active
+    if (tempActive && width > 4 && remainingFrac > 0) {
+      ctx.save();
+      ctx.strokeStyle = tempSelectPaused
+        ? "rgba(56, 189, 248, 0.95)"
+        : "rgba(56, 189, 248, 0.82)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + width * remainingFrac, y);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // 2b. Note 5 style: cyan dashed outline around each individual selected item in multi-selection
     if (objects.length > 1) {
@@ -9597,12 +9905,16 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
   }
 
   // Commit one pointer's in-progress ink (final coalesced points included).
-  function finalizeInkEntry(pointerId, event = null) {
+  function finalizeInkEntry(pointerId, event = null, allowTempSelect = false) {
     const entry = activeInk.get(pointerId);
-    if (!entry) return false;
+    if (!entry) return null;
     activeInk.delete(pointerId);
+    let createdDraft = null;
     if (entry.draft) {
-      if (draftHasArea(entry.draft)) pushAnnotation(entry.draft);
+      if (draftHasArea(entry.draft)) {
+        pushAnnotation(entry.draft);
+        createdDraft = entry.draft;
+      }
     } else if (entry.stroke) {
       if (event) appendStrokePointsFromEvent(entry.stroke, event);
       if (entry.stroke.points.length > 1) {
@@ -9612,6 +9924,16 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
     }
     setDrawingPerformanceMode(false, pointerId);
     if (!activeInk.size) isDrawing = false;
+    if (
+      allowTempSelect &&
+      createdDraft &&
+      isShapeOrLineTool() &&
+      !pinchZoomState
+    ) {
+      activateTempSelectionForShape(createdDraft);
+    } else if (interactionMode === "draw") {
+      interactionMode = "idle";
+    }
     return true;
   }
 
@@ -10164,6 +10486,7 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
         : "Object resized/rotated";
     const startPt = selectionTransform.startPoint;
     const handle = selectionTransform.handle;
+    const wasTempActive = isTempSelectionActive();
     selectionTransform = null;
     activeAlignmentGuides = { v: null, h: null, angleText: "" };
     if (hadMoved) {
@@ -10174,6 +10497,22 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
         openObjectEditor();
         positionObjectEditor();
       }
+      if (wasTempActive && isTempSelectionActive()) {
+        interactionMode = "idle";
+        startTempSelectTimer(5000);
+        drawAnnotations();
+      }
+      return true;
+    }
+
+    if (wasTempActive && isTempSelectionActive()) {
+      interactionMode = "idle";
+      if (selectedObjectIds.length) {
+        openObjectEditor();
+        positionObjectEditor();
+      }
+      startTempSelectTimer(5000);
+      drawAnnotations();
       return true;
     }
 
@@ -10224,6 +10563,12 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
     selectionTransform = null;
     activeAlignmentGuides = { v: null, h: null, angleText: "" };
     strokesBaseValid = false;
+    if (interactionMode === "move" || interactionMode === "resize") {
+      interactionMode = "idle";
+    }
+    if (isTempSelectionActive()) {
+      startTempSelectTimer(5000);
+    }
     drawAnnotations();
     return true;
   }
@@ -10588,7 +10933,7 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
       return;
     }
 
-    // Selection handles only active when in select mode
+    // Selection handles & interior/border drag for select mode OR active temp shape selection
     if (currentTool === "select") {
       const selectionHandle = selectionHandleAt(point);
       if (
@@ -10597,6 +10942,26 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
       )
         return;
       if (beginSelectionMove(event, point)) return;
+    } else if (isTempSelectionActive()) {
+      const tempShape = getTempSelectedShape();
+      const selectionHandle = selectionHandleAt(point);
+      if (
+        selectionHandle &&
+        beginSelectionTransform(event, point, selectionHandle)
+      ) {
+        pauseTempSelectTimer();
+        interactionMode = "resize";
+        return;
+      }
+      if (!event.altKey && isPointOnTempSelectedShapeForMove(tempShape, point)) {
+        if (beginSelectionTransform(event, point, "move")) {
+          pauseTempSelectTimer();
+          interactionMode = "move";
+          return;
+        }
+      }
+      // Clicked outside, inside hollow shape interior, or holding Alt -> dismiss temp selection & draw immediately
+      clearTempSelection(false);
     }
 
     if (currentTool === "select") {
@@ -10659,6 +11024,7 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
       return;
     }
 
+    interactionMode = "draw";
     startInkEntry(event.pointerId, point, event.pointerType);
     drawAnnotations();
   });
@@ -10682,10 +11048,10 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
         ) > 6;
     }
 
-    // Only run selection logic when actually in select mode
-    if (currentTool === "select") {
+    // Run selection transforms & hover cursors in select mode OR active post-draw temp selection
+    if (currentTool === "select" || isTempSelectionActive()) {
       if (updateSelectionTransform(event)) return;
-      if (updateSelectionPath(event)) return;
+      if (currentTool === "select" && updateSelectionPath(event)) return;
       if (!activePointers.size && event.pointerType !== "touch") {
         const hoverPt = getCanvasPoint(event);
         const h = selectionHandleAt(hoverPt);
@@ -10694,8 +11060,17 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
         else if (h === "n" || h === "s") drawCanvas.style.cursor = "ns-resize";
         else if (h === "e" || h === "w") drawCanvas.style.cursor = "ew-resize";
         else if (h === "rotate") drawCanvas.style.cursor = "grab";
-        else if (selectionMoveTargetAt(hoverPt)) drawCanvas.style.cursor = "move";
-        else drawCanvas.style.cursor = "default";
+        else if (currentTool === "select") {
+          drawCanvas.style.cursor = selectionMoveTargetAt(hoverPt)
+            ? "move"
+            : "default";
+        } else {
+          const tempShape = getTempSelectedShape();
+          drawCanvas.style.cursor =
+            !event.altKey && isPointOnTempSelectedShapeForMove(tempShape, hoverPt)
+              ? "move"
+              : "crosshair";
+        }
       }
     } else {
       // If somehow selection state leaked, cancel it
@@ -10791,10 +11166,10 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
   drawCanvas.addEventListener("pointerup", (event) => {
     activePointers.delete(event.pointerId);
 
-    // Only process selection finish when in select mode
-    if (currentTool === "select") {
+    // Process selection finish when in select mode OR active temp shape selection
+    if (currentTool === "select" || isTempSelectionActive()) {
       if (finishSelectionTransform(event)) return;
-      if (finishSelectionPath(event)) return;
+      if (currentTool === "select" && finishSelectionPath(event)) return;
     } else {
       if (selectionTransform) {
         // Dropping the transform alone left the objects where the abandoned
@@ -10850,7 +11225,7 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
 
     if (!activeInk.has(event.pointerId)) return;
 
-    finalizeInkEntry(event.pointerId, event);
+    finalizeInkEntry(event.pointerId, event, true);
     drawAnnotations();
   });
 
@@ -10882,6 +11257,10 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
     }
     endPinchZoom();
     if (!activeInk.size) isDrawing = false;
+    if (interactionMode !== "idle") interactionMode = "idle";
+    if (isTempSelectionActive() && tempSelectPaused && !selectionTransform) {
+      startTempSelectTimer(5000);
+    }
     drawAnnotations();
   }
 
@@ -11866,7 +12245,25 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
     // slider sweep doesn't flood the undo stack; the commit still happens on
     // the matching "change" event.
     const changed = recordHistory ? pushEditHistory(before) : true;
+    if (isTempSelectionActive()) {
+      if (!recordHistory) pauseTempSelectTimer();
+      else startTempSelectTimer(5000);
+    }
     refreshAfterObjectEdit();
+    return changed;
+  }
+
+  function syncShapeControlToTempSelection(
+    mutator,
+    allowLocked = false,
+    recordHistory = true,
+  ) {
+    if (!isTempSelectionActive()) return false;
+    const changed = applyEditorFieldChange(mutator, allowLocked, recordHistory);
+    if (isTempSelectionActive()) {
+      if (!recordHistory) pauseTempSelectTimer();
+      else startTempSelectTimer(5000);
+    }
     return changed;
   }
 
@@ -11903,6 +12300,7 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
   function deleteSelectedObjects() {
     const ids = new Set(selectedObjectIds);
     if (!ids.size) return;
+    clearTempSelection(false);
     strokesBaseValid = false;
     const strokes = pageStrokes();
     const removed = [];
@@ -12907,6 +13305,7 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
   }
 
   function undo() {
+    clearTempSelection(false);
     strokesBaseValid = false;
 
     const pageId = currentPageId();
@@ -12957,6 +13356,7 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
   }
 
   function redo() {
+    clearTempSelection(false);
     strokesBaseValid = false;
 
     const pageId = currentPageId();
@@ -13085,6 +13485,7 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
         }).catch(() => {});
       }
     }
+    clearTempSelection(false);
     selectedObjectIds = [];
     closeObjectEditor();
     currentIndex = next;
@@ -13119,6 +13520,7 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
         }).catch(() => {});
       }
     }
+    clearTempSelection(false);
     selectedObjectIds = [];
     closeObjectEditor();
     currentIndex = index;
@@ -13551,6 +13953,7 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
     );
     if (!ok) return;
 
+    clearTempSelection(false);
     for (const item of pageItems) {
       delete annotations[item.id];
       delete annotationHistory[item.id];
@@ -17189,14 +17592,48 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
   });
   document.getElementById("shapeColorPicker").oninput = (e) => {
     shapeSettings.color = e.target.value;
+    lineSettings.color = e.target.value;
+    syncShapeControlToTempSelection(
+      (object) => {
+        object.strokeColor = e.target.value;
+        object.color = e.target.value;
+      },
+      true,
+      false,
+    );
+  };
+  document.getElementById("shapeColorPicker").onchange = (e) => {
+    shapeSettings.color = e.target.value;
+    lineSettings.color = e.target.value;
+    syncShapeControlToTempSelection(
+      (object) => {
+        object.strokeColor = e.target.value;
+        object.color = e.target.value;
+      },
+      true,
+      true,
+    );
   };
   const shapeSizeSliderEl = document.getElementById("shapeSizeSlider");
   if (shapeSizeSliderEl) {
     shapeSizeSliderEl.oninput = (e) => {
       shapeSettings.size = Number(e.target.value);
+      lineSettings.size = shapeSettings.size;
+      syncShapeControlToTempSelection(
+        (object) => setObjectStrokeWidthPx(object, shapeSettings.size),
+        false,
+        false,
+      );
       updateSliderProgress(e.target);
     };
     shapeSizeSliderEl.onchange = (e) => {
+      shapeSettings.size = Number(e.target.value);
+      lineSettings.size = shapeSettings.size;
+      syncShapeControlToTempSelection(
+        (object) => setObjectStrokeWidthPx(object, shapeSettings.size),
+        false,
+        true,
+      );
       updateSliderProgress(e.target);
     };
   }
@@ -17204,9 +17641,26 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
   if (shapeOpacityInput) {
     shapeOpacityInput.oninput = (e) => {
       shapeSettings.opacity = Number(e.target.value) / 100;
+      lineSettings.opacity = shapeSettings.opacity;
+      syncShapeControlToTempSelection(
+        (object) => {
+          object.opacity = Math.max(0.1, Math.min(1, shapeSettings.opacity));
+        },
+        true,
+        false,
+      );
       updateSliderProgress(e.target);
     };
     shapeOpacityInput.onchange = (e) => {
+      shapeSettings.opacity = Number(e.target.value) / 100;
+      lineSettings.opacity = shapeSettings.opacity;
+      syncShapeControlToTempSelection(
+        (object) => {
+          object.opacity = Math.max(0.1, Math.min(1, shapeSettings.opacity));
+        },
+        true,
+        true,
+      );
       updateSliderProgress(e.target);
     };
   }
@@ -17221,6 +17675,28 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
       if (lineColorInput.dataset.unifiedWithShape) {
         shapeSettings.color = e.target.value;
       }
+      syncShapeControlToTempSelection(
+        (object) => {
+          object.strokeColor = e.target.value;
+          object.color = e.target.value;
+        },
+        true,
+        false,
+      );
+    };
+    lineColorInput.onchange = (e) => {
+      lineSettings.color = e.target.value;
+      if (lineColorInput.dataset.unifiedWithShape) {
+        shapeSettings.color = e.target.value;
+      }
+      syncShapeControlToTempSelection(
+        (object) => {
+          object.strokeColor = e.target.value;
+          object.color = e.target.value;
+        },
+        true,
+        true,
+      );
     };
     lineColorInput.dataset.unifiedWithShape = "1";
   }
@@ -17229,8 +17705,24 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
     lineSizeInput.oninput = (e) => {
       lineSettings.size = Number(e.target.value);
       if (lineSizeInput.dataset.unifiedWithShape) {
-        shapeSettings.size = e.target.value;
+        shapeSettings.size = Number(e.target.value);
       }
+      syncShapeControlToTempSelection(
+        (object) => setObjectStrokeWidthPx(object, lineSettings.size),
+        false,
+        false,
+      );
+    };
+    lineSizeInput.onchange = (e) => {
+      lineSettings.size = Number(e.target.value);
+      if (lineSizeInput.dataset.unifiedWithShape) {
+        shapeSettings.size = Number(e.target.value);
+      }
+      syncShapeControlToTempSelection(
+        (object) => setObjectStrokeWidthPx(object, lineSettings.size),
+        false,
+        true,
+      );
     };
     lineSizeInput.dataset.unifiedWithShape = "1";
   }
@@ -18208,8 +18700,13 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
   });
 
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && rightSidebar.classList.contains("open")) {
-      setSidebarOpen(false);
+    if (event.key === "Escape") {
+      if (rightSidebar.classList.contains("open")) {
+        setSidebarOpen(false);
+      }
+      if (isTempSelectionActive()) {
+        clearTempSelection(true);
+      }
     }
   });
 
