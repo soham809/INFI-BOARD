@@ -1735,22 +1735,365 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
     chalk: "assets/icons/chalk.png",
     laser: "assets/icons/laser-pen.png",
   };
+  const RECOLORABLE_BRUSH_SOURCES = {
+    pen: "assets/icons/pen.png",
+    flat: "assets/icons/flat-marker.png",
+    marker: "assets/icons/marker.png",
+    highlighter: "assets/icons/highlighter.png",
+    chinese: "assets/icons/chinese-pen.png",
+    chalk: "assets/icons/chalk.png",
+  };
+  const _brushBaseDecodes = {};
+  const _brushRecolorCache = new Map();
+  const MAX_BRUSH_RECOLOR_CACHE = 96;
+  let _activeBrushTintHex = "#ff0000";
+  let _brushTintTainted = false;
+  let _brushTintRaf = 0;
+  let _pendingBrushTintHex = "";
   let _preferHighlighterDockIcon = false;
+
+  function normalizeTintHex(hex) {
+    if (typeof hex !== "string") return "#ff0000";
+    let clean = hex.trim();
+    if (!clean.startsWith("#")) return "#ff0000";
+    if (clean.length === 4) {
+      clean =
+        "#" +
+        clean[1] +
+        clean[1] +
+        clean[2] +
+        clean[2] +
+        clean[3] +
+        clean[3];
+    }
+    return /^#[0-9a-f]{6}$/i.test(clean) ? clean.toLowerCase() : "#ff0000";
+  }
+
+  function smoothstepRange(edge0, edge1, x) {
+    const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+    return t * t * (3 - 2 * t);
+  }
+
+  function rgbNormToHsv(r, g, b) {
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const d = max - min;
+    let h = 0;
+    if (d > 0) {
+      if (max === r) h = 60 * (((g - b) / d) % 6);
+      else if (max === g) h = 60 * ((b - r) / d + 2);
+      else h = 60 * ((r - g) / d + 4);
+      if (h < 0) h += 360;
+    }
+    return { h, s: max > 0 ? d / max : 0, v: max };
+  }
+
+  function hsvToRgbBytes(h, s, v) {
+    const c = v * s;
+    const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+    const m = v - c;
+    let r = 0,
+      g = 0,
+      b = 0;
+    if (h < 60) {
+      r = c;
+      g = x;
+    } else if (h < 120) {
+      r = x;
+      g = c;
+    } else if (h < 180) {
+      g = c;
+      b = x;
+    } else if (h < 240) {
+      g = x;
+      b = c;
+    } else if (h < 300) {
+      r = x;
+      b = c;
+    } else {
+      r = c;
+      b = x;
+    }
+    return [
+      Math.max(0, Math.min(255, Math.round((r + m) * 255))),
+      Math.max(0, Math.min(255, Math.round((g + m) * 255))),
+      Math.max(0, Math.min(255, Math.round((b + m) * 255))),
+    ];
+  }
+
+  function loadDecodedBrushBase(brushKey) {
+    if (_brushBaseDecodes[brushKey]) return _brushBaseDecodes[brushKey];
+    const src = RECOLORABLE_BRUSH_SOURCES[brushKey];
+    if (!src) return null;
+    const entry = { status: "loading", promise: null, data: null };
+    entry.promise = new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const w = img.naturalWidth || 256;
+          const h = img.naturalHeight || 256;
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d", { willReadFrequently: true });
+          ctx.drawImage(img, 0, 0, w, h);
+          const imageData = ctx.getImageData(0, 0, w, h);
+          const raw = imageData.data;
+          const len = w * h;
+          const mask = new Float32Array(len);
+          const lum = new Float32Array(len);
+          const isChinese = brushKey === "chinese";
+          const yScale = 256 / Math.max(1, h);
+
+          for (let i = 0; i < len; i++) {
+            const p = i * 4;
+            if (raw[p + 3] <= 4) continue;
+            const r = raw[p] / 255;
+            const g = raw[p + 1] / 255;
+            const b = raw[p + 2] / 255;
+            const { h: hd, s } = rgbNormToHsv(r, g, b);
+            let wMask = 0;
+            if (isChinese) {
+              const y256 = Math.floor(i / w) * yScale;
+              if (y256 <= 38) {
+                const yFade = 1 - smoothstepRange(30, 36.5, y256);
+                if (yFade > 0 && (hd <= 19 || hd >= 332)) {
+                  const hW =
+                    hd <= 11 || hd >= 340
+                      ? 1
+                      : 1 - smoothstepRange(11, 19, hd);
+                  const sW = smoothstepRange(0.28, 0.45, s);
+                  wMask = yFade * hW * sW;
+                }
+              }
+            } else if (hd >= 135 && hd <= 275) {
+              const hW =
+                smoothstepRange(135, 152, hd) *
+                (1 - smoothstepRange(255, 275, hd));
+              const sW = smoothstepRange(0.11, 0.24, s);
+              wMask = hW * sW;
+            }
+            if (wMask > 0.005) {
+              mask[i] = wMask;
+              lum[i] = 0.299 * r + 0.587 * g + 0.114 * b;
+            }
+          }
+
+          entry.data = { raw, mask, lum, width: w, height: h };
+          entry.status = "ready";
+        } catch (err) {
+          _brushTintTainted = true;
+          entry.status = "error";
+        }
+        resolve(entry);
+      };
+      img.onerror = () => {
+        entry.status = "error";
+        resolve(entry);
+      };
+      img.src = src;
+    });
+    _brushBaseDecodes[brushKey] = entry;
+    return entry;
+  }
+
+  let _recolorScratchCanvas = null;
+  let _recolorScratchCtx = null;
+
+  function renderTintedBrushDataUrl(brushKey, hex) {
+    const normHex = normalizeTintHex(hex);
+    const cacheKey = brushKey + ":" + normHex;
+    if (_brushRecolorCache.has(cacheKey)) {
+      return _brushRecolorCache.get(cacheKey);
+    }
+    const base = loadDecodedBrushBase(brushKey);
+    if (!base || base.status !== "ready" || !base.data) return null;
+
+    const { raw, mask, lum, width, height } = base.data;
+    if (!_recolorScratchCanvas) {
+      _recolorScratchCanvas = document.createElement("canvas");
+      _recolorScratchCtx = _recolorScratchCanvas.getContext("2d");
+    }
+    if (
+      _recolorScratchCanvas.width !== width ||
+      _recolorScratchCanvas.height !== height
+    ) {
+      _recolorScratchCanvas.width = width;
+      _recolorScratchCanvas.height = height;
+    }
+
+    const outImg = _recolorScratchCtx.createImageData(width, height);
+    const out = outImg.data;
+    out.set(raw);
+
+    const tr = parseInt(normHex.slice(1, 3), 16) / 255;
+    const tg = parseInt(normHex.slice(3, 5), 16) / 255;
+    const tb = parseInt(normHex.slice(5, 7), 16) / 255;
+    const { h: th, s: ts, v: tv } = rgbNormToHsv(tr, tg, tb);
+    const tLum = 0.299 * tr + 0.587 * tg + 0.114 * tb;
+    const isAchromatic = ts < 0.08;
+    const len = width * height;
+
+    for (let i = 0; i < len; i++) {
+      const w = mask[i];
+      if (w <= 0) continue;
+      const srcLum = lum[i];
+      let nr, ng, nb;
+      if (isAchromatic) {
+        let nl;
+        if (tv < 0.18) {
+          // Glossy shaded charcoal-black so dark tools stay 3D & crisp on #0b101b
+          nl = 0.1 + srcLum * 0.28 + Math.max(0, srcLum - 0.58) * 0.42;
+        } else if (tv > 0.88) {
+          // Shaded pearl-white preserving cylinder depth
+          nl = 0.62 + srcLum * 0.36;
+        } else {
+          nl = tv * (0.45 + srcLum * 0.78);
+        }
+        const byte = Math.max(0, Math.min(255, Math.round(nl * 255)));
+        nr = ng = nb = byte;
+      } else {
+        const shadedV = Math.min(1, tv * (0.38 + 1.05 * srcLum));
+        const spec = Math.max(0, (srcLum - 0.62) / 0.38);
+        const sat = ts * (spec === 0 ? 0.94 : 1 - 0.42 * spec);
+        const finalV = Math.min(1, shadedV + spec * 0.26 * (1 - tLum * 0.5));
+        [nr, ng, nb] = hsvToRgbBytes(th, sat, finalV);
+      }
+      const p = i * 4;
+      if (w >= 0.995) {
+        out[p] = nr;
+        out[p + 1] = ng;
+        out[p + 2] = nb;
+      } else {
+        const inv = 1 - w;
+        out[p] = Math.round(raw[p] * inv + nr * w);
+        out[p + 1] = Math.round(raw[p + 1] * inv + ng * w);
+        out[p + 2] = Math.round(raw[p + 2] * inv + nb * w);
+      }
+    }
+
+    _recolorScratchCtx.putImageData(outImg, 0, 0);
+    const dataUrl = _recolorScratchCanvas.toDataURL("image/png");
+    if (_brushRecolorCache.size >= MAX_BRUSH_RECOLOR_CACHE) {
+      const oldestKey = _brushRecolorCache.keys().next().value;
+      if (oldestKey !== undefined) _brushRecolorCache.delete(oldestKey);
+    }
+    _brushRecolorCache.set(cacheKey, dataUrl);
+    return dataUrl;
+  }
+
+  function applyTintedSrcToImage(imgEl, brushKey, hex) {
+    if (!imgEl) return;
+    const baseSrc = DRAW_ICON_PATHS[brushKey] || DRAW_ICON_PATHS.pen;
+    if (!RECOLORABLE_BRUSH_SOURCES[brushKey]) {
+      if (imgEl.dataset.fallbackFilter) {
+        imgEl.style.filter = "";
+        delete imgEl.dataset.fallbackFilter;
+      }
+      if (imgEl.getAttribute("src") !== baseSrc) {
+        imgEl.setAttribute("src", baseSrc);
+      }
+      return;
+    }
+
+    const normHex = normalizeTintHex(hex);
+    const dataUrl = _brushTintTainted
+      ? null
+      : renderTintedBrushDataUrl(brushKey, normHex);
+    if (dataUrl) {
+      if (imgEl.dataset.fallbackFilter) {
+        imgEl.style.filter = "";
+        delete imgEl.dataset.fallbackFilter;
+      }
+      if (imgEl.getAttribute("src") !== dataUrl) {
+        imgEl.setAttribute("src", dataUrl);
+      }
+      return;
+    }
+
+    if (_brushTintTainted) {
+      if (imgEl.getAttribute("src") !== baseSrc) {
+        imgEl.setAttribute("src", baseSrc);
+      }
+      const { h, s, v } = hexToHsv(normHex);
+      let filterVal = "";
+      if (s < 0.1) {
+        filterVal =
+          v < 0.25
+            ? "grayscale(1) brightness(0.45) contrast(1.15)"
+            : v > 0.85
+              ? "grayscale(1) brightness(1.45)"
+              : "grayscale(1) brightness(" + (0.6 + v * 0.7).toFixed(2) + ")";
+      } else {
+        const deg = Math.round(h - 215);
+        filterVal =
+          "hue-rotate(" +
+          deg +
+          "deg) saturate(" +
+          (0.85 + s * 0.4).toFixed(2) +
+          ")";
+      }
+      imgEl.style.filter = filterVal;
+      imgEl.dataset.fallbackFilter = "1";
+      return;
+    }
+
+    const entry = loadDecodedBrushBase(brushKey);
+    if (entry && entry.promise) {
+      entry.promise.then(() => {
+        if (
+          _activeBrushTintHex === normHex ||
+          _brushTintTainted
+        ) {
+          applyTintedSrcToImage(imgEl, brushKey, _activeBrushTintHex);
+        }
+      });
+    }
+  }
+
+  function applyDynamicBrushIcons(hex) {
+    const normHex = normalizeTintHex(hex);
+    _activeBrushTintHex = normHex;
+    ["pen", "flat", "marker", "chinese", "chalk"].forEach((brushKey) => {
+      const img = document.querySelector(
+        `#pbBrushTray [data-brush="${brushKey}"] img`,
+      );
+      if (img) applyTintedSrcToImage(img, brushKey, normHex);
+    });
+    syncPenDockIcon();
+  }
+
+  function syncDynamicBrushIcons(hex, immediate = true) {
+    const normHex = normalizeTintHex(hex);
+    _pendingBrushTintHex = normHex;
+    if (immediate) {
+      if (_brushTintRaf) {
+        cancelAnimationFrame(_brushTintRaf);
+        _brushTintRaf = 0;
+      }
+      applyDynamicBrushIcons(normHex);
+      return;
+    }
+    if (_brushTintRaf) return;
+    _brushTintRaf = requestAnimationFrame(() => {
+      _brushTintRaf = 0;
+      applyDynamicBrushIcons(_pendingBrushTintHex || _activeBrushTintHex);
+    });
+  }
 
   /** Syncs the bottom dock draw button icon with the active brush or highlighter mode. */
   function syncPenDockIcon() {
     const img = document.getElementById("penBtnIcon");
     if (!img) return;
-    const key =
+    const rawKey =
       currentTool === "laser"
         ? "laser"
         : activeDrawTool === "highlighter" && _preferHighlighterDockIcon
           ? "highlighter"
           : currentBrush;
-    const nextSrc = DRAW_ICON_PATHS[key] || DRAW_ICON_PATHS.pen;
-    if (img.getAttribute("src") !== nextSrc) {
-      img.setAttribute("src", nextSrc);
-    }
+    const key =
+      rawKey === "round" || rawKey === "pencil" ? "pen" : rawKey;
+    applyTintedSrcToImage(img, key, _activeBrushTintHex);
   }
 
   // The studio header names the brush that is currently selected.
@@ -2978,7 +3321,12 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
       refreshDrawSizePreview();
     }
 
-    syncPenDockIcon();
+    const tintColor = isLaser
+      ? laserColor || "#ff0000"
+      : activeDrawTool === "emoji"
+        ? drawToolSettings.pen?.color || currentColor || "#ff0000"
+        : drawToolSettings[activeDrawTool]?.color || currentColor || "#ff0000";
+    syncDynamicBrushIcons(tintColor, true);
     updateAllDrawSliders();
     updateToolButtons();
     reanchorDrawPopover();
@@ -3124,6 +3472,7 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
       const liveLabel = document.getElementById("drawLiveColorLabel");
       if (liveLabel) liveLabel.textContent = hex.toUpperCase();
       syncDrawHeaderColorDot(hex, false);
+      syncDynamicBrushIcons(hex, commit);
       if (commit) syncDrawControls();
       return;
     }
@@ -3133,6 +3482,9 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
     drawToolSettings[activeDrawTool].color = hex;
     currentColor = hex;
     syncDrawHeaderColorDot(hex, activeDrawTool === "emoji");
+    if (activeDrawTool !== "emoji") {
+      syncDynamicBrushIcons(hex, commit);
+    }
     if (commit) syncDrawControls();
   }
 
@@ -9426,6 +9778,82 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
     return true;
   }
 
+  function getSelectionRawBoundsPx(
+    objects = getSelectedObjects(),
+    w = drawCanvas.clientWidth,
+    h = drawCanvas.clientHeight,
+  ) {
+    if (!objects || !objects.length) return null;
+    const singleRotated =
+      objects.length === 1 && (Number(objects[0].rotation) || 0) !== 0;
+    const rects = [];
+
+    for (const stroke of objects) {
+      if (!stroke) continue;
+      if (stroke.kind === "text") {
+        const b = getObjectBounds(stroke, w, h);
+        if (b) rects.push(b);
+        continue;
+      }
+      let unrotated = null;
+      if (
+        (stroke.kind === "shape" ||
+          stroke.kind === "line" ||
+          stroke.kind === "image") &&
+        stroke.start &&
+        stroke.end
+      ) {
+        const rect = normalizedRect(stroke, w, h);
+        unrotated = {
+          x: rect.x,
+          y: rect.y,
+          width: Math.max(1, rect.width),
+          height: Math.max(1, rect.height),
+        };
+      } else if (stroke.points?.length) {
+        let minX = Infinity;
+        let minY = Infinity;
+        let maxX = -Infinity;
+        let maxY = -Infinity;
+        for (const p of stroke.points) {
+          minX = Math.min(minX, p.x * w);
+          minY = Math.min(minY, p.y * h);
+          maxX = Math.max(maxX, p.x * w);
+          maxY = Math.max(maxY, p.y * h);
+        }
+        if (Number.isFinite(minX)) {
+          unrotated = {
+            x: minX,
+            y: minY,
+            width: Math.max(1, maxX - minX),
+            height: Math.max(1, maxY - minY),
+          };
+        }
+      } else {
+        unrotated = getObjectBounds(stroke, w, h);
+      }
+
+      if (!unrotated) continue;
+      const rotDeg = Number(stroke.rotation) || 0;
+      if (singleRotated || !rotDeg) {
+        rects.push(unrotated);
+      } else {
+        const rad = (rotDeg * Math.PI) / 180;
+        const cos = Math.abs(Math.cos(rad));
+        const sin = Math.abs(Math.sin(rad));
+        const cx = unrotated.x + unrotated.width / 2;
+        const cy = unrotated.y + unrotated.height / 2;
+        const hw = unrotated.width / 2;
+        const hh = unrotated.height / 2;
+        const rw = hw * cos + hh * sin;
+        const rh = hw * sin + hh * cos;
+        rects.push({ x: cx - rw, y: cy - rh, width: rw * 2, height: rh * 2 });
+      }
+    }
+
+    return unionBounds(rects);
+  }
+
   function beginSelectionTransform(event, point, handle) {
     const objects = getSelectedObjects();
     if (!objects.length || objects.every((object) => object.locked))
@@ -9434,6 +9862,7 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
     if (!bounds) return false;
     const w = Math.max(1, drawCanvas.clientWidth);
     const h = Math.max(1, drawCanvas.clientHeight);
+    const rawBounds = getSelectionRawBoundsPx(objects, w, h) || bounds;
     const centerPx = {
       x: bounds.x + bounds.width / 2,
       y: bounds.y + bounds.height / 2,
@@ -9451,6 +9880,8 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
       (px - centerPx.x) * cosR - (py - centerPx.y) * sinR;
     const localVy =
       (px - centerPx.x) * sinR + (py - centerPx.y) * cosR;
+    const dirX = handle.includes("e") ? 1 : handle.includes("w") ? -1 : 0;
+    const dirY = handle.includes("s") ? 1 : handle.includes("n") ? -1 : 0;
 
     // Pre-cache other objects' centers ONCE at drag start so pointermove never recomputes bounds!
     const selectedSet = new Set(selectedObjectIds);
@@ -9465,8 +9896,11 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
     selectionTransform = {
       pointerId: event.pointerId,
       handle,
+      dirX,
+      dirY,
       before: snapshotObjects(selectedObjectIds),
       startPoint: point,
+      rawBounds,
       center: {
         x: centerPx.x / w,
         y: centerPx.y / h,
@@ -9574,31 +10008,143 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
       }
     } else {
       const hName = selectionTransform.handle;
-      const startX = Math.max(12, Math.abs(selectionTransform.startVector.x));
-      const startY = Math.max(12, Math.abs(selectionTransform.startVector.y));
-      const dragRad = (-(selectionTransform.rotationDeg || 0) * Math.PI) / 180;
-      const dragCos = Math.cos(dragRad);
-      const dragSin = Math.sin(dragRad);
-      const dragVx = px - cx;
-      const dragVy = py - cy;
-      const localDragX = dragVx * dragCos - dragVy * dragSin;
-      const localDragY = dragVx * dragSin + dragVy * dragCos;
-      let sx = Math.max(0.1, Math.min(8, Math.abs(localDragX) / startX));
-      let sy = Math.max(0.1, Math.min(8, Math.abs(localDragY) / startY));
+      const rawBounds = selectionTransform.rawBounds || {
+        x: cx - 20,
+        y: cy - 20,
+        width: 40,
+        height: 40,
+      };
+      const rotDeg = selectionTransform.rotationDeg || 0;
+      const dirX =
+        selectionTransform.dirX ??
+        (hName.includes("e") ? 1 : hName.includes("w") ? -1 : 0);
+      const dirY =
+        selectionTransform.dirY ??
+        (hName.includes("s") ? 1 : hName.includes("n") ? -1 : 0);
+
+      // Compute raw delta from pointer start in local unrotated space
+      const deltaX = px - spx;
+      const deltaY = py - spy;
+      const radToLocal = (-rotDeg * Math.PI) / 180;
+      const cosL = Math.cos(radToLocal);
+      const sinL = Math.sin(radToLocal);
+      const localDeltaX = deltaX * cosL - deltaY * sinL;
+      const localDeltaY = deltaX * sinL + deltaY * cosL;
+
+      const singleObj = objects.length === 1 ? objects[0] : null;
+      const denomW = Math.max(8, rawBounds.width);
+      const denomH = Math.max(8, rawBounds.height);
+
+      let sx =
+        dirX !== 0
+          ? Math.max(0.1, Math.min(8, (denomW + dirX * localDeltaX) / denomW))
+          : 1;
+      let sy =
+        dirY !== 0
+          ? Math.max(0.1, Math.min(8, (denomH + dirY * localDeltaY) / denomH))
+          : 1;
 
       if (hName === "e" || hName === "w") {
-        sy = 1; // Horizontal stretch only
+        sy = 1;
       } else if (hName === "n" || hName === "s") {
-        sx = 1; // Vertical stretch only
+        sx = 1;
       } else if (selectionAspectLocked && !event.shiftKey) {
         const scale = Math.max(sx, sy);
         sx = scale;
         sy = scale;
       }
 
-      for (const object of objects) {
-        if (object.locked) continue;
-        scaleObject(object, sx, sy, selectionTransform.center);
+      // Screen-aligned opposite edge/corner in the pre-rotation axis-aligned frame:
+      // flipX/flipY reflects around center without displacing world AABB or handle sides,
+      // and worldShift applies R(rot) directly to the unflipped local offset (1-S)*(-dir * halfSpan).
+      const anchorPxX =
+        dirX === 1
+          ? rawBounds.x
+          : dirX === -1
+            ? rawBounds.x + rawBounds.width
+            : rawBounds.x + rawBounds.width / 2;
+      const anchorPxY =
+        dirY === 1
+          ? rawBounds.y
+          : dirY === -1
+            ? rawBounds.y + rawBounds.height
+            : rawBounds.y + rawBounds.height / 2;
+
+      const anchorNorm = {
+        x: anchorPxX / w,
+        y: anchorPxY / h,
+      };
+
+      const isSingleText = objects.length === 1 && objects[0].kind === "text";
+      if (isSingleText && (dirX !== 0 || dirY !== 0)) {
+        const sText =
+          dirX !== 0 && dirY === 0
+            ? sx
+            : dirY !== 0 && dirX === 0
+              ? sy
+              : Math.max(sx, sy);
+        sx = sText;
+        sy = sText;
+      }
+
+      // Clamp sx/sy for unrotated objects so the dragged edge cannot overshoot [0, 1] and warp shape proportions
+      if (!rotDeg && !isSingleText) {
+        let maxSx = 8;
+        let maxSy = 8;
+        if (dirX === 1) {
+          const spanX = Math.max(1e-5, (rawBounds.x + rawBounds.width) / w - anchorNorm.x);
+          maxSx = Math.min(maxSx, (1 - anchorNorm.x) / spanX);
+        } else if (dirX === -1) {
+          const spanX = Math.max(1e-5, anchorNorm.x - rawBounds.x / w);
+          maxSx = Math.min(maxSx, anchorNorm.x / spanX);
+        }
+        if (dirY === 1) {
+          const spanY = Math.max(1e-5, (rawBounds.y + rawBounds.height) / h - anchorNorm.y);
+          maxSy = Math.min(maxSy, (1 - anchorNorm.y) / spanY);
+        } else if (dirY === -1) {
+          const spanY = Math.max(1e-5, anchorNorm.y - rawBounds.y / h);
+          maxSy = Math.min(maxSy, anchorNorm.y / spanY);
+        }
+        if (hName !== "n" && hName !== "s") sx = Math.max(0.1, Math.min(sx, maxSx));
+        if (hName !== "e" && hName !== "w") sy = Math.max(0.1, Math.min(sy, maxSy));
+        if (dirX !== 0 && dirY !== 0 && selectionAspectLocked && !event.shiftKey) {
+          const clampedUniform = Math.max(0.1, Math.min(sx, sy));
+          sx = clampedUniform;
+          sy = clampedUniform;
+        }
+      }
+
+      if (rotDeg && singleObj) {
+        // Scale around object center, then shift so the rotated opposite edge stays pinned in world space.
+        const oldBounds = getObjectBounds(singleObj, w, h);
+        const cOldX = oldBounds
+          ? oldBounds.x + oldBounds.width / 2
+          : rawBounds.x + rawBounds.width / 2;
+        const cOldY = oldBounds
+          ? oldBounds.y + oldBounds.height / 2
+          : rawBounds.y + rawBounds.height / 2;
+
+        scaleObject(singleObj, sx, sy, { x: cOldX / w, y: cOldY / h });
+
+        const localShiftX = (1 - sx) * (anchorPxX - cOldX);
+        const localShiftY = (1 - sy) * (anchorPxY - cOldY);
+        const radToWorld = (rotDeg * Math.PI) / 180;
+        const cosW = Math.cos(radToWorld);
+        const sinW = Math.sin(radToWorld);
+        const worldShiftX = localShiftX * cosW - localShiftY * sinW;
+        const worldShiftY = localShiftX * sinW + localShiftY * cosW;
+
+        const newBounds = getObjectBounds(singleObj, w, h);
+        const cNewX = newBounds ? newBounds.x + newBounds.width / 2 : cOldX;
+        const cNewY = newBounds ? newBounds.y + newBounds.height / 2 : cOldY;
+        const deltaCenterX = cOldX + worldShiftX - cNewX;
+        const deltaCenterY = cOldY + worldShiftY - cNewY;
+        offsetObject(singleObj, deltaCenterX / w, deltaCenterY / h);
+      } else {
+        for (const object of objects) {
+          if (object.locked) continue;
+          scaleObject(object, sx, sy, anchorNorm);
+        }
       }
     }
 
