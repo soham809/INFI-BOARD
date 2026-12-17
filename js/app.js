@@ -1512,26 +1512,22 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
     "💎",
   ];
 
-  // Paintbrush-studio 18 vibrant color swatches (9-column grid inside #drawPopover).
+  // Paintbrush-studio 14 vibrant color swatches (3x5 grid with 15th cell = colour wheel trigger).
   const DRAW_POPOVER_PALETTE = [
     { color: "#ff0000", name: "Red" },
-    { color: "#2563eb", name: "Royal Blue" },
-    { color: "#000000", name: "Black" },
-    { color: "#16a34a", name: "Forest Green" },
+    { color: "#f97316", name: "Orange" },
     { color: "#eab308", name: "Yellow" },
-    { color: "#ea580c", name: "Orange" },
-    { color: "#a855f7", name: "Purple" },
+    { color: "#22c55e", name: "Green" },
+    { color: "#2563eb", name: "Royal Blue" },
+    { color: "#0ea5e9", name: "Sky Blue" },
     { color: "#06b6d4", name: "Cyan" },
+    { color: "#d946ef", name: "Magenta" },
+    { color: "#15803d", name: "Forest Green" },
+    { color: "#000000", name: "Black" },
+    { color: "#6b7280", name: "Slate Gray" },
     { color: "#ffffff", name: "White" },
-    { color: "#ec4899", name: "Pink" },
-    { color: "#84cc16", name: "Lime" },
-    { color: "#14b8a6", name: "Teal" },
-    { color: "#f43f5e", name: "Rose" },
-    { color: "#6366f1", name: "Indigo" },
-    { color: "#facc15", name: "Amber" },
-    { color: "#a5f3fc", name: "Light Cyan" },
-    { color: "#94a3b8", name: "Slate" },
-    { color: "#fb7185", name: "Coral" },
+    { color: "#2dd4bf", name: "Turquoise" },
+    { color: "#c084fc", name: "Lavender" },
   ];
 
   // The brush tray replaces the old tab row: each tool icon picks a tip and,
@@ -1629,53 +1625,132 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
     }
   }
 
-  // Redraw the live stroke-dot preview for the current colour/thickness.
+  function colorLuminance(color) {
+    if (!color || typeof color !== "string") return 0.5;
+    const raw = color.trim();
+    if (!raw.startsWith("#")) return 0.5;
+    let hex = raw.slice(1);
+    if (hex.length === 3) {
+      hex = hex[0] + hex[0] + hex[1] + hex[1] + hex[2] + hex[2];
+    }
+    if (hex.length !== 6) return 0.5;
+    const r = parseInt(hex.slice(0, 2), 16) / 255;
+    const g = parseInt(hex.slice(2, 4), 16) / 255;
+    const b = parseInt(hex.slice(4, 6), 16) / 255;
+    if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return 0.5;
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  }
+
+  // Redraw the transparent centered live-dot preview over .pb-preview-wrap's circular checkerboard.
   function refreshDrawSizePreview() {
     const c = document.getElementById("drawSizePreview");
     if (!c) return;
     const ctx = c.getContext("2d");
+    if (!ctx) return;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const size = 56;
-    if (c.width !== size * dpr) {
-      c.width = size * dpr;
-      c.height = size * dpr;
-      c.style.width = size + "px";
-      c.style.height = size + "px";
+    const size =
+      Number(c.dataset.previewSize) || parseInt(c.getAttribute("width"), 10) || 44;
+    if (!c.dataset.previewSize) c.dataset.previewSize = String(size);
+    const targetPx = Math.round(size * dpr);
+    if (c.width !== targetPx || c.height !== targetPx) {
+      c.width = targetPx;
+      c.height = targetPx;
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, size, size);
-    ctx.fillStyle = "#ffffff";
+
+    const cx = size / 2;
+    const cy = size / 2;
+    const outerR = size / 2 - 1;
+
+    ctx.save();
     ctx.beginPath();
-    ctx.roundRect
-      ? ctx.roundRect(1, 1, size - 2, size - 2, 12)
-      : ctx.rect(1, 1, size - 2, size - 2);
-    ctx.fill();
-    ctx.strokeStyle = "#cbd5e1";
-    ctx.lineWidth = 1;
-    ctx.stroke();
+    ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
+    ctx.clip();
+
+    const isLaser = currentTool === "laser";
     const settings =
       drawToolSettings[activeDrawTool] || defaultDrawToolSettings.pen;
-    const color = settings.color || "#000000";
-    const brush = settings.brush || defaultBrushForTool(activeDrawTool);
-    const px = Math.max(2, Math.min(26, Number(settings.size) || 6));
+    const color = isLaser
+      ? laserColor || "#ef4444"
+      : settings.color || "#ff0000";
+    const brush = isLaser
+      ? "laser"
+      : settings.brush || defaultBrushForTool(activeDrawTool);
+    const rawSize = isLaser
+      ? Number(laserSize) || 20
+      : Number(settings.size) || 6;
+    const opacity = isLaser
+      ? 1
+      : Math.max(0.05, Math.min(1, Number(settings.opacity ?? 1)));
+
     if (brush === "emoji") {
+      const emojiPx = Math.max(14, Math.min(size * 0.72, 12 + rawSize * 0.65));
+      ctx.globalAlpha = opacity;
       ctx.font =
-        Math.max(14, Math.min(38, px * 1.6)) +
+        emojiPx +
         "px 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(
-        settings.emoji || activeSelectedEmoji,
-        size / 2,
-        size / 2 + 1,
-      );
-      return;
+      ctx.fillText(settings.emoji || activeSelectedEmoji, cx, cy + 1);
+    } else {
+      const maxDot = Math.max(8, size - 8);
+      const ratio = Math.max(0, Math.min(1, (rawSize - 1) / 45));
+      const dotR = (3 + ratio * (maxDot - 3)) / 2;
+
+      if (isLaser) {
+        ctx.save();
+        ctx.globalAlpha = 0.42;
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(cx, cy, Math.min(outerR - 1, dotR + 3.5), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      ctx.globalAlpha = opacity;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(cx, cy, dotR, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (colorLuminance(color) < 0.14) {
+        ctx.globalAlpha = Math.max(0.32, opacity);
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.34)";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
     }
-    drawBrushTipOnCanvas(ctx, brush, color);
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.arc(size - 13, 13, px / 2, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.restore();
+  }
+
+  const DRAW_ICON_PATHS = {
+    pen: "assets/icons/pen.png",
+    round: "assets/icons/pen.png",
+    pencil: "assets/icons/pen.png",
+    flat: "assets/icons/flat-marker.png",
+    highlighter: "assets/icons/highlighter.png",
+    marker: "assets/icons/marker.png",
+    chinese: "assets/icons/chinese-pen.png",
+    chalk: "assets/icons/chalk.png",
+    laser: "assets/icons/laser-pen.png",
+  };
+  let _preferHighlighterDockIcon = false;
+
+  /** Syncs the bottom dock draw button icon with the active brush or highlighter mode. */
+  function syncPenDockIcon() {
+    const img = document.getElementById("penBtnIcon");
+    if (!img) return;
+    const key =
+      currentTool === "laser"
+        ? "laser"
+        : activeDrawTool === "highlighter" && _preferHighlighterDockIcon
+          ? "highlighter"
+          : currentBrush;
+    const nextSrc = DRAW_ICON_PATHS[key] || DRAW_ICON_PATHS.pen;
+    if (img.getAttribute("src") !== nextSrc) {
+      img.setAttribute("src", nextSrc);
+    }
   }
 
   // The studio header names the brush that is currently selected.
@@ -1859,7 +1934,12 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
     }
     // Leaving emoji mode must not re-open the ring; opening it is the ring
     // button's job, so only hide it while the colour tiles are swapped out.
-    if (ringPanel && isEmojiMode) ringPanel.classList.add("hidden");
+    if (ringPanel && isEmojiMode) {
+      ringPanel.classList.add("hidden");
+      document
+        .getElementById("drawEyedropperBtn")
+        ?.setAttribute("aria-expanded", "false");
+    }
 
     refreshDrawPopoverHeader();
   }
@@ -2206,6 +2286,13 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
       const popover = document.getElementById(id);
       if (popover && id !== exceptId) popover.classList.add("hidden");
     });
+    if (exceptId !== "drawPopover") {
+      const ringPanel = document.getElementById("pbColorRing");
+      if (ringPanel) ringPanel.classList.add("hidden");
+      document
+        .getElementById("drawEyedropperBtn")
+        ?.setAttribute("aria-expanded", "false");
+    }
   }
 
   function injectSmartBoardLayoutStyles() {
@@ -2448,8 +2535,22 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
   function ensureExpandedDrawColorPalette() {
     const container = document.getElementById("quickColors");
     if (!container) return;
-    const wanted = DRAW_POPOVER_PALETTE.map((item) => item.color).join(",");
+    const wanted = DRAW_POPOVER_PALETTE.map((item) => item.color.toLowerCase()).join(",");
     if (container.dataset.palette === wanted) return;
+    const existingTiles = Array.from(
+      container.querySelectorAll("[data-quick-color]"),
+    );
+    const existingKey = existingTiles
+      .map((el) => (el.dataset.quickColor || "").toLowerCase())
+      .join(",");
+    if (
+      existingKey === wanted &&
+      container.querySelector("#drawEyedropperBtn")
+    ) {
+      container.dataset.palette = wanted;
+      setupEmojiTabInDrawPopover();
+      return;
+    }
     container.dataset.palette = wanted;
     container.innerHTML =
       DRAW_POPOVER_PALETTE.map(
@@ -2487,15 +2588,59 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
     const val = Number(slider.value !== "" && slider.value != null ? slider.value : min);
     const range = max - min;
     const pct = range > 0 ? Math.max(0, Math.min(100, ((val - min) / range) * 100)) : 0;
+    const isDrawSlider =
+      slider.id === "sizeSlider" ||
+      slider.id === "opacitySlider" ||
+      slider.id === "laserTimeSlider" ||
+      slider.classList.contains("pb-slider");
+    const track = isDrawSlider ? "rgba(255, 255, 255, 0.12)" : "#2d2e32";
+    const fill = isDrawSlider
+      ? "#38bdf8 0%, #6366f1 " + pct + "%"
+      : "#8ab4f8 0%, #8ab4f8 " + pct + "%";
     slider.style.setProperty(
       "background",
-      "linear-gradient(to right, #8ab4f8 0%, #8ab4f8 " +
+      "linear-gradient(to right, " +
+        fill +
+        ", " +
+        track +
+        " " +
         pct +
-        "%, #2d2e32 " +
-        pct +
-        "%, #2d2e32 100%)",
+        "%, " +
+        track +
+        " 100%)",
       "important",
     );
+  }
+
+  function syncDrawHeaderColorDot(color, hidden) {
+    const dot = document.getElementById("pbHeaderColorDot");
+    if (!dot) return;
+    if (hidden) {
+      dot.style.display = "none";
+      return;
+    }
+    const safeColor = color || "#ff0000";
+    dot.style.display = "inline-block";
+    dot.style.background = safeColor;
+    const isDark = colorLuminance(safeColor) < 0.14;
+    dot.style.borderColor = isDark
+      ? "rgba(255, 255, 255, 0.48)"
+      : "rgba(255, 255, 255, 0.22)";
+    if (/^#[0-9a-f]{6}$/i.test(safeColor) && !isDark) {
+      dot.style.boxShadow = "0 0 8px " + safeColor + "99";
+    } else if (/^#[0-9a-f]{3}$/i.test(safeColor) && !isDark) {
+      const exp =
+        "#" +
+        safeColor[1] +
+        safeColor[1] +
+        safeColor[2] +
+        safeColor[2] +
+        safeColor[3] +
+        safeColor[3];
+      dot.style.boxShadow = "0 0 8px " + exp + "99";
+    } else {
+      dot.style.boxShadow = "0 0 0 1px rgba(255, 255, 255, 0.14)";
+    }
   }
 
   function updateAllDrawSliders() {
@@ -2696,7 +2841,8 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
       document.querySelectorAll("[data-quick-color]").forEach((btn) => {
         btn.classList.toggle(
           "active",
-          btn.dataset.quickColor.toLowerCase() === laserColor.toLowerCase(),
+          (btn.dataset.quickColor || "").toLowerCase() ===
+            (laserColor || "").toLowerCase(),
         );
       });
 
@@ -2719,6 +2865,8 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
       if (livePickerRow) {
         livePickerRow.style.setProperty("display", "flex", "important");
       }
+      syncDrawHeaderColorDot(laserColor, false);
+      refreshDrawSizePreview();
     } else {
       if (!drawToolSettings[activeDrawTool]) {
         drawToolSettings[activeDrawTool] = {
@@ -2788,6 +2936,7 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
       if (liveSwatch) liveSwatch.style.background = settings.color;
       const liveLabel = document.getElementById("drawLiveColorLabel");
       if (liveLabel) liveLabel.textContent = (settings.color || "#FF0000").toUpperCase();
+      syncDrawHeaderColorDot(settings.color, activeDrawTool === "emoji");
 
       const customColorInput = document.getElementById("drawCustomColorInput");
       if (customColorInput && settings.color) {
@@ -2812,7 +2961,8 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
       document.querySelectorAll("[data-quick-color]").forEach((btn) => {
         btn.classList.toggle(
           "active",
-          btn.dataset.quickColor.toLowerCase() === settings.color.toLowerCase(),
+          (btn.dataset.quickColor || "").toLowerCase() ===
+            (settings.color || "").toLowerCase(),
         );
       });
 
@@ -2828,6 +2978,7 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
       refreshDrawSizePreview();
     }
 
+    syncPenDockIcon();
     updateAllDrawSliders();
     updateToolButtons();
     reanchorDrawPopover();
@@ -2972,6 +3123,7 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
       if (liveSwatch) liveSwatch.style.background = hex;
       const liveLabel = document.getElementById("drawLiveColorLabel");
       if (liveLabel) liveLabel.textContent = hex.toUpperCase();
+      syncDrawHeaderColorDot(hex, false);
       if (commit) syncDrawControls();
       return;
     }
@@ -2980,6 +3132,7 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
     }
     drawToolSettings[activeDrawTool].color = hex;
     currentColor = hex;
+    syncDrawHeaderColorDot(hex, activeDrawTool === "emoji");
     if (commit) syncDrawControls();
   }
 
@@ -3070,13 +3223,22 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
   function toggleDrawColorRing(btn) {
     const panel = document.getElementById("pbColorRing");
     if (!panel) return;
+    const triggerBtn = btn || document.getElementById("drawEyedropperBtn");
     const willOpen = panel.classList.contains("hidden");
     setupDrawColorRingInteractions();
     panel.classList.toggle("hidden", !willOpen);
-    if (btn) btn.setAttribute("aria-expanded", willOpen ? "true" : "false");
+    if (triggerBtn)
+      triggerBtn.setAttribute("aria-expanded", willOpen ? "true" : "false");
     if (!willOpen) return;
 
-    // Viewport-aware positioning so the ring is never offscreen
+    // Reset any prior inline edge-clamping before measuring the default CSS anchor.
+    panel.style.removeProperty("left");
+    panel.style.removeProperty("right");
+    panel.style.removeProperty("top");
+    panel.style.removeProperty("bottom");
+    panel.style.removeProperty("transform");
+
+    // Viewport-aware positioning so the ring never clips off either side or the top.
     try {
       const rect = panel.getBoundingClientRect();
       if (rect.left < 8) {
@@ -3085,10 +3247,26 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
         const newRect = panel.getBoundingClientRect();
         if (newRect.right > window.innerWidth - 8) {
           panel.style.setProperty("left", "50%", "important");
+          panel.style.setProperty("right", "auto", "important");
           panel.style.setProperty("bottom", "calc(100% + 10px)", "important");
           panel.style.setProperty("top", "auto", "important");
           panel.style.setProperty("transform", "translateX(-50%)", "important");
         }
+      } else if (rect.right > window.innerWidth - 8) {
+        panel.style.setProperty("left", "auto", "important");
+        panel.style.setProperty("right", "calc(100% + 10px)", "important");
+        const newRect = panel.getBoundingClientRect();
+        if (newRect.left < 8) {
+          panel.style.setProperty("left", "50%", "important");
+          panel.style.setProperty("right", "auto", "important");
+          panel.style.setProperty("bottom", "calc(100% + 10px)", "important");
+          panel.style.setProperty("top", "auto", "important");
+          panel.style.setProperty("transform", "translateX(-50%)", "important");
+        }
+      }
+      if (panel.getBoundingClientRect().top < 8) {
+        panel.style.setProperty("top", "0", "important");
+        panel.style.setProperty("bottom", "auto", "important");
       }
     } catch (e) {}
 
@@ -16071,7 +16249,11 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
     ensureToolPopoverChrome(popover);
     popover._anchor = anchorBtn;
     const rect = anchorBtn.getBoundingClientRect();
-    const pw = popover.offsetWidth || 320;
+    const pw =
+      popover.offsetWidth ||
+      (popover.id === "drawPopover"
+        ? Math.min(528, Math.max(260, window.innerWidth - 20))
+        : 320);
     const ph = popover.offsetHeight || 220;
     const gap = 14;
     const anchorCenterX = rect.left + rect.width / 2;
@@ -16086,10 +16268,11 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
     top = Math.max(8, Math.min(top, window.innerHeight - ph - 8));
     popover.style.left = Math.round(left) + "px";
     popover.style.top = Math.round(top) + "px";
-    popover.style.setProperty(
-      "--arrow-x",
-      Math.round(anchorCenterX - left) + "px",
+    const arrowX = Math.max(
+      22,
+      Math.min(Math.max(22, pw - 22), Math.round(anchorCenterX - left)),
     );
+    popover.style.setProperty("--arrow-x", arrowX + "px");
   }
 
   function bindSmartToolButton(btnId, actionFn, popoverId, toolName) {
@@ -16241,13 +16424,17 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
       e.stopPropagation();
       const tab = modeTab.dataset.drawTab;
       if (tab === "laser") {
+        _preferHighlighterDockIcon = false;
         setActiveTool("laser");
       } else if (tab === "highlighter") {
+        _preferHighlighterDockIcon = true;
         setActiveDrawTool("highlighter");
         if (drawToolSettings.highlighter) drawToolSettings.highlighter.brush = "marker";
       } else if (tab === "emoji") {
+        _preferHighlighterDockIcon = false;
         setActiveDrawTool("emoji");
       } else {
+        _preferHighlighterDockIcon = false;
         setActiveDrawTool("pen");
         if (drawToolSettings.pen && !drawToolSettings.pen.brush) {
           drawToolSettings.pen.brush = "round";
@@ -16260,6 +16447,7 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
     if (brushBtn) {
       e.stopPropagation();
       const brush = brushBtn.dataset.brush;
+      _preferHighlighterDockIcon = false;
       if (brush === "laser") {
         setActiveTool("laser");
         syncDrawControls();
@@ -16358,6 +16546,7 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
         if (txt) txt.textContent = val + "px";
         const alt = document.getElementById("laserSizeSlider");
         if (alt) alt.value = val;
+        refreshDrawSizePreview();
       } else {
         if (!drawToolSettings[activeDrawTool]) {
           drawToolSettings[activeDrawTool] = { ...defaultDrawToolSettings.pen };
@@ -16386,6 +16575,7 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
       currentOpacity = val;
       const txt = document.getElementById("drawOpacityValueText");
       if (txt) txt.textContent = Math.round(val * 100) + "%";
+      refreshDrawSizePreview();
       updateSliderProgress(e.target);
     };
     opacitySliderInput.onchange = (e) => {
@@ -17573,8 +17763,14 @@ window.InfiCloudCoordSync = InfiCloudCoordSync;
     if (event.key === "ArrowLeft") changePage(-1);
     if (event.key === "ArrowRight") changePage(1);
 
-    if (event.key.toLowerCase() === "p") setActiveTool("pen");
-    if (event.key.toLowerCase() === "h") setActiveTool("highlighter");
+    if (event.key.toLowerCase() === "p") {
+      _preferHighlighterDockIcon = false;
+      setActiveTool("pen");
+    }
+    if (event.key.toLowerCase() === "h") {
+      _preferHighlighterDockIcon = true;
+      setActiveTool("highlighter");
+    }
     if (event.key.toLowerCase() === "e") setActiveTool("eraser");
     if (event.key.toLowerCase() === "l") setActiveTool("line");
     if (event.key.toLowerCase() === "f") {

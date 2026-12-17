@@ -1,5 +1,5 @@
 // INFI-BOARD Service Worker - Optimized Cache Eviction & Offline Support
-const CACHE_NAME = 'infi-board-v15';
+const CACHE_NAME = 'infi-board-v26';
 const CDN_CACHE = 'infi-cdn-cache-v1';
 const MAX_CDN_ITEMS = 50; // Storage limit for CDN cache to prevent bloat on 2GB/4GB Android devices
 
@@ -16,11 +16,19 @@ const PRECACHE_ASSETS = [
   './assets/logo-192.png',
   './assets/logo.png',
   './assets/INFI-BOARD.png',
-  './css/performance.css',
-  './css/app.css',
+  './assets/icons/pen.png',
+  './assets/icons/highlighter.png',
+  './assets/icons/marker.png',
+  './assets/icons/chinese-pen.png',
+  './assets/icons/chalk.png',
+  './assets/icons/flat-marker.png',
+  './assets/icons/emoji-pen.png',
+  './assets/icons/laser-pen.png',
+  './css/performance.css?v=26',
+  './css/app.css?v=26',
   './css/onboarding.css',
   './css/animations.css',
-  './js/app.js',
+  './js/app.js?v=26',
   './js/utils/constants.js',
   './js/utils/helpers.js',
   './js/utils/storage.js',
@@ -111,8 +119,28 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // App shell: stale-while-revalidate for local assets
+  // App code (HTML/CSS/JS): network-first so updates never serve stale CSS/JS alongside new HTML.
   if (url.origin === self.location.origin) {
+    const isAppCode =
+      event.request.mode === 'navigate' ||
+      url.pathname === '/' ||
+      /\.(?:html|css|js)$/i.test(url.pathname);
+    if (isAppCode) {
+      const fetchOpts = event.request.mode === 'navigate' ? undefined : { cache: 'no-cache' };
+      event.respondWith(
+        fetch(event.request, fetchOpts)
+          .then(response => {
+            if (response.ok) putQuietly(CACHE_NAME, event.request, response.clone());
+            return response;
+          })
+          .catch(() =>
+            caches.match(event.request).then(cached => cached || (event.request.mode === 'navigate' ? caches.match('./index.html') : undefined))
+          )
+      );
+      return;
+    }
+
+    // Static assets (images, icons, manifest): stale-while-revalidate
     event.respondWith(
       caches.match(event.request).then(cached => {
         const fetchPromise = fetch(event.request).then(response => {

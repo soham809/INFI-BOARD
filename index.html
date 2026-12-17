@@ -115,10 +115,10 @@
   </script>
 
     <!-- Modular Stylesheets -->
-  <link rel="stylesheet" href="css/app.css" />
+  <link rel="stylesheet" href="css/app.css?v=26" />
   <link rel="stylesheet" href="css/onboarding.css" />
   <link rel="stylesheet" href="css/animations.css" />
-  <link rel="stylesheet" href="css/performance.css" />
+  <link rel="stylesheet" href="css/performance.css?v=26" />
 </head>
 
 <body>
@@ -418,7 +418,7 @@
 
       <!-- Main drawing tools: anchored at the exact bottom-centre of the screen. -->
       <div class="glass-pill center-tools-pill" id="centerToolsPill">
-        <button id="penBtn" class="tool-icon-btn active" title="Draw tools" aria-label="Draw tools"><i data-lucide="pen-line"></i></button>
+        <button id="penBtn" class="tool-icon-btn active" title="Draw tools" aria-label="Draw tools"><img id="penBtnIcon" src="assets/icons/pen.png" alt="" class="tool-img-icon" aria-hidden="true" /></button>
         <button id="selectBtn" class="tool-icon-btn" title="Lasso Select" aria-label="Lasso Select"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 22a5 5 0 0 1-2-4c0-4 3-7 7-7 4 0 7 3 7 7 0 2-1 3-2 4"></path><path d="M12 11V3"></path><path d="m9 6 3-3 3 3"></path></svg></button>
         <button id="laserBtn" class="tool-icon-btn" title="Laser Pointer" aria-label="Laser Pointer" style="display:none;"><i data-lucide="wand-2"></i></button>
         <button id="eraserBtn" class="tool-icon-btn" title="Eraser" aria-label="Eraser"><svg viewBox="0 0 24 24" width="22" height="22" fill="none"><rect x="3" y="6" width="18" height="12" rx="4" fill="white" stroke="#111" stroke-width="1.5"></rect><line x1="8" y1="7" x2="10" y2="17" stroke="#333" stroke-width="1.2"></line><line x1="12" y1="7" x2="14" y2="17" stroke="#333" stroke-width="1.2"></line><line x1="16" y1="7" x2="18" y2="17" stroke="#333" stroke-width="1.2"></line></svg></button>
@@ -479,52 +479,135 @@
       </div>
     </div>
 
-    <div id="drawPopover" class="tool-popover paintbrush-popover hidden" role="dialog" aria-label="Drawing Tools Studio">
-      <!-- Row 1: Top Segmented Mode Bar & Close Button -->
-      <div class="pb-header draw-popover-top-bar">
-        <span class="pb-title sr-only" id="drawPopoverTitle" style="display:none;">Paintbrush</span>
-        <div class="draw-mode-pill" id="drawModePill" role="tablist" aria-label="Drawing tool modes">
-          <button type="button" class="draw-mode-tab active" data-draw-tab="pen" data-draw-mode="pen" role="tab" aria-selected="true">Pen</button>
-          <button type="button" class="draw-mode-tab" data-draw-tab="highlighter" data-draw-mode="highlighter" role="tab" aria-selected="false">Highlighter</button>
-          <button type="button" class="draw-mode-tab" data-draw-tab="laser" data-draw-mode="laser" role="tab" aria-selected="false">Laser</button>
-          <button type="button" class="draw-mode-tab" data-draw-tab="emoji" data-draw-mode="emoji" role="tab" aria-selected="false">Emojis</button>
+    <div id="drawPopover" class="tool-popover paintbrush-popover hidden" role="dialog" aria-label="Paintbrush studio">
+      <!-- Top header bar: live color dot + visible brush title + close button -->
+      <div class="pb-header">
+        <div class="pb-title-wrap">
+          <span class="pb-header-dot" id="pbHeaderColorDot" style="background:#ff0000;" aria-hidden="true"></span>
+          <span class="pb-title" id="drawPopoverTitle">Paintbrush</span>
         </div>
         <button type="button" class="pb-close pb-close-btn popover-close" id="drawPopoverCloseBtn" data-popover-close="1" aria-label="Close">&#10005;</button>
       </div>
 
-      <div class="popover-panel active pb-body draw-studio-body" id="drawSettingsPanel">
-        <!-- Row 2: Expanded Color Swatches (18 vibrant circles) + HSV Wheel / Emojis Slot -->
-        <div class="draw-color-section draw-swatches-section pb-palette-box" id="drawColorSection">
+      <!-- Two-column Paintbrush body -->
+      <div class="popover-panel active pb-body pb-layout" id="drawSettingsPanel">
+        <!-- Left column: thickness slider + circular preview, secondary sliders, 7-slot horizontal brush tray -->
+        <div class="pb-left">
+          <div class="pb-sliders" id="drawSlidersSection">
+            <!-- Primary Size Slider Row + live circular preview -->
+            <div class="pb-size-row draw-slider-row field-row" id="drawSizeRow">
+              <span class="draw-slider-label">Size</span>
+              <input type="range" id="sizeSlider" class="pb-slider" min="1" max="46" value="6" aria-label="Stroke thickness" />
+              <span class="draw-slider-val pb-size-val" id="drawSizeValueText">6px</span>
+              <span class="pb-preview-wrap"><canvas id="drawSizePreview" width="44" height="44" aria-hidden="true"></canvas></span>
+            </div>
+
+            <!-- Compact Opacity Slider Row (hidden in Laser & Emoji modes) -->
+            <div class="pb-sub-slider-row draw-slider-row field-row" id="drawOpacityRow">
+              <span class="draw-slider-label">Opacity</span>
+              <input type="range" id="opacitySlider" class="pb-slider" min="5" max="100" value="100" aria-label="Stroke opacity" />
+              <span class="draw-slider-val" id="drawOpacityValueText">100%</span>
+            </div>
+
+            <!-- Compact Laser Time Slider Row (visible only in Laser mode) -->
+            <div class="pb-sub-slider-row draw-slider-row field-row" id="drawLaserTimeRow" style="display:none;">
+              <span class="draw-slider-label">Laser Time</span>
+              <input type="range" id="laserTimeSlider" class="pb-slider" min="200" max="4000" step="100" value="800" aria-label="Laser trail duration" />
+              <span class="draw-slider-val" id="drawLaserTimeValueText">800ms</span>
+            </div>
+
+            <!-- Hidden helper slider for direct laser size sync -->
+            <input type="range" id="laserSizeSlider" class="hidden" min="2" max="60" value="20" aria-label="Laser size" style="display:none;" />
+          </div>
+
+          <!-- Single-row recessed horizontal brush tray (7 upright tools) -->
+          <div class="pb-brush-tray" id="pbBrushTray" role="group" aria-label="Brush style">
+            <!-- 1. Pen (Smooth solid pen) -->
+            <button type="button" class="pb-brush pb-brush-card active" data-brush="pen" data-tool="pen" title="Smooth Pen" aria-label="Smooth Pen">
+              <span class="pb-brush-icon brush-card-icon">
+                <img src="assets/icons/pen.png" alt="" class="pb-brush-img brush-card-img" aria-hidden="true" />
+              </span>
+              <span class="pb-brush-label brush-card-label sr-only">Pen</span>
+            </button>
+
+            <!-- 2. Flat Brush -->
+            <button type="button" class="pb-brush pb-brush-card" data-brush="flat" data-tool="pen" title="Flat brush" aria-label="Flat brush">
+              <span class="pb-brush-icon brush-card-icon">
+                <img src="assets/icons/flat-marker.png" alt="" class="pb-brush-img brush-card-img" aria-hidden="true" />
+              </span>
+              <span class="pb-brush-label brush-card-label sr-only">Flat Brush</span>
+            </button>
+
+            <!-- 3. Marker -->
+            <button type="button" class="pb-brush pb-brush-card" data-brush="marker" data-tool="highlighter" title="Marker" aria-label="Marker">
+              <span class="pb-brush-icon brush-card-icon">
+                <img src="assets/icons/marker.png" alt="" class="pb-brush-img brush-card-img" aria-hidden="true" />
+              </span>
+              <span class="pb-brush-label brush-card-label sr-only">Marker</span>
+            </button>
+
+            <!-- 4. Chinese -->
+            <button type="button" class="pb-brush pb-brush-card" data-brush="chinese" data-tool="pen" title="Chinese brush" aria-label="Chinese brush">
+              <span class="pb-brush-icon brush-card-icon">
+                <img src="assets/icons/chinese-pen.png" alt="" class="pb-brush-img brush-card-img" aria-hidden="true" />
+              </span>
+              <span class="pb-brush-label brush-card-label sr-only">Chinese</span>
+            </button>
+
+            <!-- 5. Chalk -->
+            <button type="button" class="pb-brush pb-brush-card" data-brush="chalk" data-tool="pen" title="Chalk" aria-label="Chalk">
+              <span class="pb-brush-icon brush-card-icon">
+                <img src="assets/icons/chalk.png" alt="" class="pb-brush-img brush-card-img" aria-hidden="true" />
+              </span>
+              <span class="pb-brush-label brush-card-label sr-only">Chalk</span>
+            </button>
+
+            <!-- 6. Laser -->
+            <button type="button" class="pb-brush pb-brush-card" data-brush="laser" data-tool="laser" title="Laser pointer" aria-label="Laser pointer">
+              <span class="pb-brush-icon brush-card-icon">
+                <img src="assets/icons/laser-pen.png" alt="" class="pb-brush-img brush-card-img" aria-hidden="true" />
+              </span>
+              <span class="pb-brush-label brush-card-label sr-only">Laser</span>
+            </button>
+
+            <!-- 7. Emoji stamp -->
+            <button type="button" class="pb-brush pb-brush-card" data-brush="emoji" data-tool="emoji" title="Emoji stamp" aria-label="Emoji stamp">
+              <span class="pb-brush-icon brush-card-icon">
+                <img src="assets/icons/emoji-pen.png" alt="" class="pb-brush-img brush-card-img" aria-hidden="true" />
+              </span>
+              <span class="pb-brush-label brush-card-label sr-only">Emoji stamp</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Right column: 3x5 color grid (14 swatches + eyedropper wheel trigger) -->
+        <div class="pb-right pb-palette-box" id="drawColorSection">
           <div class="quick-colors pb-color-grid" id="quickColors" role="group" aria-label="Color swatches">
             <button type="button" class="quick-color-btn pb-color-tile active" data-quick-color="#ff0000" title="Red" aria-label="Red" style="background:#ff0000;"></button>
-            <button type="button" class="quick-color-btn pb-color-tile" data-quick-color="#2563eb" title="Royal Blue" aria-label="Royal Blue" style="background:#2563eb;"></button>
-            <button type="button" class="quick-color-btn pb-color-tile" data-quick-color="#000000" title="Black" aria-label="Black" style="background:#000000;"></button>
-            <button type="button" class="quick-color-btn pb-color-tile" data-quick-color="#16a34a" title="Forest Green" aria-label="Forest Green" style="background:#16a34a;"></button>
+            <button type="button" class="quick-color-btn pb-color-tile" data-quick-color="#f97316" title="Orange" aria-label="Orange" style="background:#f97316;"></button>
             <button type="button" class="quick-color-btn pb-color-tile" data-quick-color="#eab308" title="Yellow" aria-label="Yellow" style="background:#eab308;"></button>
-            <button type="button" class="quick-color-btn pb-color-tile" data-quick-color="#ea580c" title="Orange" aria-label="Orange" style="background:#ea580c;"></button>
-            <button type="button" class="quick-color-btn pb-color-tile" data-quick-color="#a855f7" title="Purple" aria-label="Purple" style="background:#a855f7;"></button>
+            <button type="button" class="quick-color-btn pb-color-tile" data-quick-color="#22c55e" title="Green" aria-label="Green" style="background:#22c55e;"></button>
+            <button type="button" class="quick-color-btn pb-color-tile" data-quick-color="#2563eb" title="Royal Blue" aria-label="Royal Blue" style="background:#2563eb;"></button>
+            <button type="button" class="quick-color-btn pb-color-tile" data-quick-color="#0ea5e9" title="Sky Blue" aria-label="Sky Blue" style="background:#0ea5e9;"></button>
             <button type="button" class="quick-color-btn pb-color-tile" data-quick-color="#06b6d4" title="Cyan" aria-label="Cyan" style="background:#06b6d4;"></button>
+            <button type="button" class="quick-color-btn pb-color-tile" data-quick-color="#d946ef" title="Magenta" aria-label="Magenta" style="background:#d946ef;"></button>
+            <button type="button" class="quick-color-btn pb-color-tile" data-quick-color="#15803d" title="Forest Green" aria-label="Forest Green" style="background:#15803d;"></button>
+            <button type="button" class="quick-color-btn pb-color-tile" data-quick-color="#000000" title="Black" aria-label="Black" style="background:#000000;"></button>
+            <button type="button" class="quick-color-btn pb-color-tile" data-quick-color="#6b7280" title="Slate Gray" aria-label="Slate Gray" style="background:#6b7280;"></button>
             <button type="button" class="quick-color-btn pb-color-tile" data-quick-color="#ffffff" title="White" aria-label="White" style="background:#ffffff;"></button>
-            <button type="button" class="quick-color-btn pb-color-tile" data-quick-color="#ec4899" title="Pink" aria-label="Pink" style="background:#ec4899;"></button>
-            <button type="button" class="quick-color-btn pb-color-tile" data-quick-color="#84cc16" title="Lime" aria-label="Lime" style="background:#84cc16;"></button>
-            <button type="button" class="quick-color-btn pb-color-tile" data-quick-color="#14b8a6" title="Teal" aria-label="Teal" style="background:#14b8a6;"></button>
-            <button type="button" class="quick-color-btn pb-color-tile" data-quick-color="#f43f5e" title="Rose" aria-label="Rose" style="background:#f43f5e;"></button>
-            <button type="button" class="quick-color-btn pb-color-tile" data-quick-color="#6366f1" title="Indigo" aria-label="Indigo" style="background:#6366f1;"></button>
-            <button type="button" class="quick-color-btn pb-color-tile" data-quick-color="#facc15" title="Amber" aria-label="Amber" style="background:#facc15;"></button>
-            <button type="button" class="quick-color-btn pb-color-tile" data-quick-color="#a5f3fc" title="Light Cyan" aria-label="Light Cyan" style="background:#a5f3fc;"></button>
-            <button type="button" class="quick-color-btn pb-color-tile" data-quick-color="#94a3b8" title="Slate" aria-label="Slate" style="background:#94a3b8;"></button>
-            <button type="button" class="quick-color-btn pb-color-tile" data-quick-color="#fb7185" title="Coral" aria-label="Coral" style="background:#fb7185;"></button>
-            <!-- Custom HSV Color Wheel Trigger Button -->
+            <button type="button" class="quick-color-btn pb-color-tile" data-quick-color="#2dd4bf" title="Turquoise" aria-label="Turquoise" style="background:#2dd4bf;"></button>
+            <button type="button" class="quick-color-btn pb-color-tile" data-quick-color="#c084fc" title="Lavender" aria-label="Lavender" style="background:#c084fc;"></button>
+            <!-- 15th cell: Custom HSV Color Wheel / Eyedropper Trigger -->
             <button type="button" class="quick-color-btn pb-color-tile pb-ring-btn" id="drawEyedropperBtn" data-open-color-ring="1" title="Colour wheel" aria-label="Open colour wheel" aria-expanded="false">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 22 4-1 11-11-3-3L3 18l-1 4Z"></path><path d="m14 6 3 3"></path><path d="M17 3l4 4"></path></svg>
             </button>
           </div>
 
-          <!-- Live Rectangular Swatch / Picker Trigger Row -->
-          <div class="draw-picker-row" id="drawLivePickerRow">
+          <!-- Compact live swatch / custom color picker row -->
+          <div class="draw-picker-row pb-picker-row" id="drawLivePickerRow">
             <div class="draw-live-swatch" id="drawLiveColorSwatch" style="background:#ff0000;" role="button" tabindex="0" title="Custom color preview" aria-label="Custom color preview"></div>
             <span class="draw-color-label" id="drawLiveColorLabel">#FF0000</span>
-            <button type="button" class="draw-picker-trigger" id="drawCustomPickerBtn">Custom Color</button>
+            <button type="button" class="draw-picker-trigger" id="drawCustomPickerBtn" title="Custom color">Custom</button>
             <input type="color" id="drawCustomColorInput" value="#ff0000" aria-label="Custom color picker" />
           </div>
 
@@ -541,85 +624,6 @@
             <input type="range" class="pb-ring-value" id="pbRingValue" min="12" max="100" value="100" aria-label="Brightness" />
             <button type="button" class="pb-ring-pick" id="pbRingPickBtn">Pick from board</button>
           </div>
-        </div>
-
-        <!-- Row 3: Sleek Labeled Sliders -->
-        <div class="draw-sliders-section draw-sliders-container" id="drawSlidersSection">
-          <!-- Size Slider Row -->
-          <div class="draw-slider-row field-row" id="drawSizeRow">
-            <span class="draw-slider-label">Size</span>
-            <input type="range" id="sizeSlider" class="pb-slider" min="1" max="46" value="6" aria-label="Stroke thickness" />
-            <span class="draw-slider-val" id="drawSizeValueText">6px</span>
-            <span class="pb-preview-wrap"><canvas id="drawSizePreview" width="36" height="36" aria-hidden="true"></canvas></span>
-          </div>
-
-          <!-- Opacity Slider Row (hidden when in Laser mode) -->
-          <div class="draw-slider-row field-row" id="drawOpacityRow">
-            <span class="draw-slider-label">Opacity</span>
-            <input type="range" id="opacitySlider" class="pb-slider" min="5" max="100" value="100" aria-label="Stroke opacity" />
-            <span class="draw-slider-val" id="drawOpacityValueText">100%</span>
-          </div>
-
-          <!-- Laser Time Slider Row (visible when Laser mode is active) -->
-          <div class="draw-slider-row field-row" id="drawLaserTimeRow" style="display:none;">
-            <span class="draw-slider-label">Laser Time</span>
-            <input type="range" id="laserTimeSlider" class="pb-slider" min="200" max="4000" step="100" value="800" aria-label="Laser trail duration" />
-            <span class="draw-slider-val" id="drawLaserTimeValueText">800ms</span>
-          </div>
-
-          <!-- Hidden helper slider for direct laser size sync -->
-          <input type="range" id="laserSizeSlider" class="hidden" min="2" max="60" value="20" aria-label="Laser size" style="display:none;" />
-        </div>
-
-        <!-- Row 4: Enlarged Brush Cards Grid (6 cards) -->
-        <div class="draw-brush-cards-grid pb-brush-tray" id="pbBrushTray" role="group" aria-label="Brush style">
-          <!-- 1. Pen (Smooth solid pen) -->
-          <button type="button" class="pb-brush pb-brush-card active" data-brush="pen" data-tool="pen" title="Smooth Pen" aria-label="Smooth Pen">
-            <div class="brush-card-icon">
-              <svg viewBox="0 0 24 44" aria-hidden="true"><rect x="9" y="2" width="6" height="24" rx="2" fill="#0284c7"></rect><rect x="10" y="2" width="2" height="24" fill="#38bdf8"></rect><rect x="8.5" y="26" width="7" height="4" rx="1" fill="#94a3b8"></rect><polygon points="9,30 12,42 15,30" fill="#cbd5e1"></polygon><polygon points="11,36 12,42 13,36" fill="#0284c7"></polygon></svg>
-            </div>
-            <span class="brush-card-label pb-brush-label">Pen</span>
-          </button>
-
-          <!-- 2. Flat Brush -->
-          <button type="button" class="pb-brush pb-brush-card" data-brush="flat" data-tool="pen" title="Flat brush" aria-label="Flat brush">
-            <div class="brush-card-icon">
-              <svg viewBox="0 0 24 44" aria-hidden="true"><rect x="10.5" y="1" width="3" height="12" rx="1.5" fill="#334155"></rect><rect x="8" y="12" width="8" height="6" rx="2" fill="#cbd5e1"></rect><rect x="7" y="17" width="10" height="9" rx="2" fill="#475569"></rect><polygon points="7,26 6,42 18,42 17,26" fill="#0ea5e9"></polygon><polygon points="7,26 6,42 12,42 12,26" fill="#38bdf8"></polygon></svg>
-            </div>
-            <span class="brush-card-label pb-brush-label">Flat Brush</span>
-          </button>
-
-          <!-- 3. Marker -->
-          <button type="button" class="pb-brush pb-brush-card" data-brush="marker" data-tool="highlighter" title="Marker" aria-label="Marker">
-            <div class="brush-card-icon">
-              <svg viewBox="0 0 24 44" aria-hidden="true"><rect x="6" y="1" width="12" height="21" rx="3" fill="#a855f7"></rect><rect x="6" y="1" width="4" height="21" rx="2" fill="#c084fc"></rect><rect x="8" y="22" width="8" height="6" fill="#64748b"></rect><polygon points="8,28 10,41 17,41 16,28" fill="#e2e8f0"></polygon><polygon points="10,41 12,38 16,41" fill="#a855f7"></polygon></svg>
-            </div>
-            <span class="brush-card-label pb-brush-label">Marker</span>
-          </button>
-
-          <!-- 4. Chinese -->
-          <button type="button" class="pb-brush pb-brush-card" data-brush="chinese" data-tool="pen" title="Chinese brush" aria-label="Chinese brush">
-            <div class="brush-card-icon">
-              <svg viewBox="0 0 24 44" aria-hidden="true"><rect x="10.6" y="0" width="2.8" height="15" fill="#0f172a"></rect><rect x="8" y="14" width="8" height="5" rx="2" fill="#94a3b8"></rect><path d="M8.6 19 C8.6 27 9.5 32 12 43 C14.5 32 15.4 27 15.4 19 Z" fill="#78350f"></path><path d="M10.6 19 C10.6 27 11 33 12 40 C13 33 13.4 27 13.4 19 Z" fill="#a16207"></path></svg>
-            </div>
-            <span class="brush-card-label pb-brush-label">Chinese</span>
-          </button>
-
-          <!-- 5. Chalk -->
-          <button type="button" class="pb-brush pb-brush-card" data-brush="chalk" data-tool="pen" title="Chalk" aria-label="Chalk">
-            <div class="brush-card-icon">
-              <svg viewBox="0 0 24 44" aria-hidden="true"><rect x="5" y="4" width="14" height="38" rx="3" fill="#e2e8f0"></rect><rect x="5" y="4" width="14" height="8" rx="3" fill="#94a3b8"></rect><rect x="7" y="4" width="3" height="38" rx="2" fill="#f8fafc"></rect></svg>
-            </div>
-            <span class="brush-card-label pb-brush-label">Chalk</span>
-          </button>
-
-          <!-- 6. Laser -->
-          <button type="button" class="pb-brush pb-brush-card" data-brush="laser" data-tool="laser" title="Laser pointer" aria-label="Laser pointer">
-            <div class="brush-card-icon">
-              <svg viewBox="0 0 24 44" aria-hidden="true"><rect x="8.5" y="4" width="7" height="26" rx="3.5" fill="#334155"></rect><rect x="9.5" y="10" width="5" height="12" rx="1" fill="#1e293b"></rect><circle cx="12" cy="16" r="2" fill="#ef4444"></circle><polygon points="10,30 12,35 14,30" fill="#64748b"></polygon><line x1="12" y1="35" x2="12" y2="43" stroke="#ef4444" stroke-width="2" stroke-linecap="round"></line><circle cx="12" cy="43" r="2" fill="#ef4444"></circle></svg>
-            </div>
-            <span class="brush-card-label pb-brush-label">Laser</span>
-          </button>
         </div>
 
         <!-- Hidden backward-compatibility elements -->
@@ -720,7 +724,7 @@
     } catch (e) {}
   });
   </script>
-<script src="js/app.js"></script>
+<script src="js/app.js?v=26"></script>
   <noscript>
     <style>
       #classroomOnboarding:empty ~ .app,
